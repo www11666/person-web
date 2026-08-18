@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { ok, fail, requireAdmin, handleApiError } from "@/lib/api";
+import { ok, fail, requireUser, handleApiError } from "@/lib/api";
 
 const commentSelect = {
   id: true,
@@ -16,7 +16,7 @@ const commentSelect = {
 
 /** 后台评论列表：分页 + 状态筛选（all / approved / unapproved） */
 export async function GET(request: NextRequest) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
     const searchParams = request.nextUrl.searchParams;
@@ -25,9 +25,12 @@ export async function GET(request: NextRequest) {
     const pageSize = 20;
     const status = searchParams.get("status") ?? "all";
 
-    const where: { isApproved?: boolean } = {};
+    const where: Record<string, unknown> = {};
     if (status === "approved") where.isApproved = true;
     else if (status === "unapproved") where.isApproved = false;
+    if (session.user.role !== "ADMIN") {
+      where.post = { authorId: session.user.id };
+    }
 
     const [comments, total] = await Promise.all([
       prisma.comment.findMany({
