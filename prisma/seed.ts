@@ -102,12 +102,13 @@ async function main() {
 
   // 3. 默认分类与标签
   const category = await prisma.category.upsert({
-    where: { slug: "tech" },
+    where: { userId_slug: { slug: "tech", userId: admin.id } },
     update: {},
     create: {
       name: "技术",
       slug: "tech",
       description: "技术相关文章",
+      userId: admin.id,
     },
   });
   console.log(`默认分类已就绪：${category.name}`);
@@ -121,9 +122,9 @@ async function main() {
       .replace(/[^a-z0-9\u4e00-\u9fa5]+/g, "-")
       .replace(/^-+|-+$/g, "");
     const tag = await prisma.tag.upsert({
-      where: { slug },
+      where: { userId_slug: { slug, userId: admin.id } },
       update: {},
-      create: { name, slug },
+      create: { name, slug, userId: admin.id },
     });
     tags.push(tag);
   }
@@ -166,6 +167,7 @@ async function main() {
         repo: "https://github.com/example/demo",
         tags: serializeStringArray(["Next.js", "TypeScript"]),
         sortOrder: 0,
+        userId: admin.id,
       },
     });
     console.log("示例项目已创建");
@@ -180,6 +182,7 @@ async function main() {
         images: "[]",
         mood: "开心",
         likes: 0,
+        userId: admin.id,
       },
     });
     console.log("示例说说已创建");
@@ -196,6 +199,7 @@ async function main() {
           avatar: null,
           description: "React 框架",
           sortOrder: 0,
+          userId: admin.id,
         },
         {
           name: "Prisma 官网",
@@ -203,6 +207,7 @@ async function main() {
           avatar: null,
           description: "Node.js ORM",
           sortOrder: 1,
+          userId: admin.id,
         },
       ],
     });
