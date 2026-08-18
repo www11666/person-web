@@ -2,14 +2,22 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { projectSchema } from "@/lib/validators";
 import { parseStringArray, serializeStringArray } from "@/lib/utils";
-import { ok, fail, requireAdmin, handleApiError, readJsonBody } from "@/lib/api";
+import {
+  ok,
+  fail,
+  requireUser,
+  ownerWhere,
+  handleApiError,
+  readJsonBody,
+} from "@/lib/api";
 
 /** 后台项目列表（按 sortOrder 升序） */
 export async function GET() {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
     const projects = await prisma.project.findMany({
+      where: ownerWhere(session),
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     });
     return ok(projects.map((p) => ({ ...p, tags: parseStringArray(p.tags) })));
@@ -20,7 +28,7 @@ export async function GET() {
 
 /** 新建项目（sortOrder 自动设为当前最大值 + 1） */
 export async function POST(request: NextRequest) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
     const bodyResult = await readJsonBody(request);
@@ -41,6 +49,7 @@ export async function POST(request: NextRequest) {
         repo: parsed.data.repo || null,
         tags: serializeStringArray(parsed.data.tags),
         sortOrder,
+        userId: session.user.id,
       },
     });
     return ok({ ...project, tags: parseStringArray(project.tags) }, { status: 201 });
