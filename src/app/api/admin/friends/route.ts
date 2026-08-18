@@ -1,14 +1,22 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { friendSchema } from "@/lib/validators";
-import { ok, fail, requireAdmin, handleApiError, readJsonBody } from "@/lib/api";
+import {
+  ok,
+  fail,
+  requireUser,
+  ownerWhere,
+  handleApiError,
+  readJsonBody,
+} from "@/lib/api";
 
 /** 后台友链列表（按 sortOrder 升序） */
 export async function GET() {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
     const friends = await prisma.friend.findMany({
+      where: ownerWhere(session),
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     });
     return ok(friends);
@@ -19,7 +27,7 @@ export async function GET() {
 
 /** 新建友链（sortOrder 自动设为当前最大值 + 1） */
 export async function POST(request: NextRequest) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
     const bodyResult = await readJsonBody(request);
@@ -38,6 +46,7 @@ export async function POST(request: NextRequest) {
         avatar: parsed.data.avatar || null,
         description: parsed.data.description || null,
         sortOrder,
+        userId: session.user.id,
       },
     });
     return ok(friend, { status: 201 });

@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { friendSchema } from "@/lib/validators";
-import { ok, fail, requireAdmin, handleApiError, readJsonBody } from "@/lib/api";
+import { ok, fail, requireUser, handleApiError, readJsonBody } from "@/lib/api";
 
 /** 更新友链 */
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
     const bodyResult = await readJsonBody(request);
@@ -12,6 +12,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
     const parsed = friendSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
+
+    // 归属校验：USER 只能改自己的友链，ADMIN 可改任意友链
+    const owned = await prisma.friend.findFirst({
+      where:
+        session.user.role === "ADMIN"
+          ? { id: params.id }
+          : { id: params.id, userId: session.user.id },
+    });
+    if (!owned) return fail("友链不存在", 404);
 
     const friend = await prisma.friend.update({
       where: { id: params.id },
@@ -31,10 +40,15 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
 /** 删除友链 */
 export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
-    await prisma.friend.delete({ where: { id: params.id } });
+    const where =
+      session.user.role === "ADMIN"
+        ? { id: params.id }
+        : { id: params.id, userId: session.user.id };
+    const result = await prisma.friend.deleteMany({ where });
+    if (result.count === 0) return fail("友链不存在", 404);
     return ok({ id: params.id });
   } catch (error) {
     if ((error as { code?: string }).code === "P2025") return fail("友链不存在", 404);
