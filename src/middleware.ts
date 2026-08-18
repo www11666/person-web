@@ -1,7 +1,3 @@
-/**
- * 全站路由鉴权：未登录访问任何页面时重定向到登录页。
- * 放行项：登录页、NextAuth 接口、静态资源与 SEO 文件。
- */
 import { withAuth } from "next-auth/middleware";
 
 export default withAuth({
@@ -11,17 +7,21 @@ export default withAuth({
   callbacks: {
     authorized({ req, token }) {
       const path = req.nextUrl.pathname;
-      // 后台及后台接口仅限 ADMIN 角色；其余页面已登录即可
-      if (path.startsWith("/admin") || path.startsWith("/api/admin")) {
+      // 后台及后台接口：登录即可；用户管理与全局设置仅 ADMIN
+      if (path.startsWith("/api/admin/users") || path.startsWith("/api/admin/settings")) {
         return token?.role === "ADMIN";
       }
-      return Boolean(token);
+      if (path.startsWith("/admin") || path.startsWith("/api/admin")) {
+        return Boolean(token);
+      }
+      // 前台（/、/u/*、/login、/register、静态资源等）公开
+      return true;
     },
   },
 });
 
 export const config = {
   matcher: [
-    "/((?!api/auth|api/register|_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|rss\\.xml|login|admin/login|register|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|css|js|woff2?)$).*)",
+    "/((?!api/auth|api/register|_next/static|_next/image|favicon\\.ico|robots\\.txt|sitemap\\.xml|login|admin/login|register|uploads/|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|css|js|woff2?)$).*)",
   ],
 };
