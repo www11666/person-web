@@ -23,12 +23,34 @@ export function fail(message: string, status = 400): NextResponse<ApiResponse<nu
   );
 }
 
-/** 后台 API 鉴权：未登录或非 ADMIN 角色返回 null */
-export async function requireAdmin(): Promise<Session | null> {
+/** 登录即可（USER 或 ADMIN），未登录返回 null */
+export async function requireUser(): Promise<Session | null> {
   const session = await getServerSession(authOptions);
   if (!session) return null;
-  if (session.user.role !== "ADMIN") return null;
   return session;
+}
+
+/** 仅 ADMIN 返回 session，否则 null */
+export async function requireAdmin(): Promise<Session | null> {
+  const session = await requireUser();
+  if (!session || session.user.role !== "ADMIN") return null;
+  return session;
+}
+
+/**
+ * 构建按归属过滤的 where：
+ *  USER  → { [ownerField]: session.user.id }
+ *  ADMIN → 传 userId 则 { [ownerField]: userId }，否则 {}（全部可见）
+ */
+export function ownerWhere(
+  session: Session,
+  ownerField: "authorId" | "userId" = "userId",
+  userId?: string
+): Record<string, unknown> {
+  if (session.user.role === "ADMIN") {
+    return userId ? { [ownerField]: userId } : {};
+  }
+  return { [ownerField]: session.user.id };
 }
 
 /** 统一错误处理：返回 500 */
