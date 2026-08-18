@@ -1,0 +1,98 @@
+/**
+ * 全局共享类型定义
+ */
+
+/** 文章状态（数据库以 String 存储，应用层校验约束） */
+export const POST_STATUSES = ["DRAFT", "PUBLISHED"] as const;
+
+export type PostStatus = (typeof POST_STATUSES)[number];
+
+/** 站点社交链接（JSON 对象，序列化为字符串存储） */
+export interface SocialLinks {
+  github?: string;
+  email?: string;
+  twitter?: string;
+  weibo?: string;
+  website?: string;
+  [key: string]: string | undefined;
+}
+
+/** 目录导航项 */
+export interface TocItem {
+  level: number;
+  text: string;
+  slug: string;
+}
+
+/** 前台文章列表项（用于卡片渲染） */
+export interface PostListItem {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  content: string;
+  coverImage: string | null;
+  views: number;
+  publishedAt: Date | null;
+  category: { name: string; slug: string };
+  tags: Array<{ tag: { name: string; slug: string } }>;
+}
+
+/** 统一 API 响应格式 */
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T | null;
+  error: string | null;
+}
+
+/** 文章类型（数据库以 String 存储，应用层校验约束） */
+export const POST_TYPES = ["POST", "ESSAY"] as const;
+
+export type PostType = (typeof POST_TYPES)[number];
+
+/** 项目列表项 */
+export interface ProjectListItem {
+  id: string;
+  title: string;
+  description: string;
+  coverImage: string | null;
+  link: string | null;
+  repo: string | null;
+  tags: string[];
+  sortOrder: number;
+  createdAt: Date;
+}
+
+/** 说说列表项 */
+export interface NoteListItem {
+  id: string;
+  content: string;
+  images: string[];
+  mood: string | null;
+  likes: number;
+  createdAt: Date;
+}
+
+/** 友链列表项 */
+export interface FriendListItem {
+  id: string;
+  name: string;
+  url: string;
+  avatar: string | null;
+  description: string | null;
+  sortOrder: number;
+  createdAt: Date;
+}
+
+/** 评论项（不含 email，两层楼中楼） */
+export interface CommentItem {
+  id: string;
+  postId: string;
+  parentId: string | null;
+  nickname: string;
+  website: string | null;
+  content: string;
+  isApproved: boolean;
+  createdAt: Date;
+  replies?: CommentItem[];
+}

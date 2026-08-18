@@ -1,0 +1,101 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { signOut } from "next-auth/react";
+import {
+  LayoutDashboard,
+  FileText,
+  FolderOpen,
+  Tags,
+  Settings,
+  ExternalLink,
+  LogOut,
+  Newspaper,
+  FolderGit2,
+  StickyNote,
+  Link2,
+  MessageSquare,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const NAV_ITEMS = [
+  { href: "/admin/dashboard", label: "仪表盘", icon: LayoutDashboard },
+  { href: "/admin/posts", label: "文章管理", icon: FileText },
+  { href: "/admin/essays", label: "杂谈管理", icon: Newspaper },
+  { href: "/admin/projects", label: "项目管理", icon: FolderGit2 },
+  { href: "/admin/notes", label: "说说管理", icon: StickyNote },
+  { href: "/admin/friends", label: "友链管理", icon: Link2 },
+  { href: "/admin/comments", label: "评论审核", icon: MessageSquare },
+  { href: "/admin/categories", label: "分类管理", icon: FolderOpen },
+  { href: "/admin/tags", label: "标签管理", icon: Tags },
+  { href: "/admin/settings", label: "站点设置", icon: Settings },
+];
+
+export function AdminSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const pathname = usePathname();
+
+  return (
+    <>
+      {open && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          onClick={onClose}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-border bg-card transition-transform lg:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        <div className="flex h-16 items-center gap-2 border-b border-border px-6">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
+            B
+          </span>
+          <span className="font-bold tracking-tight">博客管理后台</span>
+        </div>
+
+        <nav className="flex flex-1 flex-col gap-1 p-4">
+          {NAV_ITEMS.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onClose}
+                className={cn(
+                  "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground",
+                  active && "bg-accent text-accent-foreground"
+                )}
+              >
+                <item.icon className="h-4 w-4" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="flex flex-col gap-1 border-t border-border p-4">
+          <Link
+            href="/"
+            target="_blank"
+            className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+          >
+            <ExternalLink className="h-4 w-4" />
+            查看前台
+          </Link>
+          <button
+            type="button"
+            onClick={() => signOut({ callbackUrl: "/admin/login" })}
+            className="flex items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          >
+            <LogOut className="h-4 w-4" />
+            退出登录
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}

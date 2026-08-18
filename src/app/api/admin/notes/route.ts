@@ -1,0 +1,41 @@
+import type { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { noteSchema } from "@/lib/validators";
+import { parseStringArray, serializeStringArray } from "@/lib/utils";
+import { ok, fail, requireAdmin, handleApiError, readJsonBody } from "@/lib/api";
+
+/** 后台说说列表（按创建时间倒序） */
+export async function GET() {
+  const session = await requireAdmin();
+  if (!session) return fail("未登录", 401);
+  try {
+    const notes = await prisma.note.findMany({ orderBy: { createdAt: "desc" } });
+    return ok(notes.map((n) => ({ ...n, images: parseStringArray(n.images) })));
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/** 新建说说 */
+export async function POST(request: NextRequest) {
+  const session = await requireAdmin();
+  if (!session) return fail("未登录", 401);
+  try {
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = noteSchema.safeParse(bodyResult.data);
+    if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
+
+    const note = await prisma.note.create({
+      data: {
+        content: parsed.data.content,
+        images: serializeStringArray(parsed.data.images),
+        mood: parsed.data.mood || null,
+      },
+    });
+    return ok({ ...note, images: parseStringArray(note.images) }, { status: 201 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

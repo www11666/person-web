@@ -1,0 +1,147 @@
+// 生产环境 Schema（PostgreSQL）
+// 使用方式：pnpm db:generate:prod / pnpm db:push:prod 等脚本
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String?  @unique
+  password  String
+  name      String
+  avatar    String?
+  // "ADMIN" | "USER"，应用层通过 zod/常量约束
+  role      String   @default("USER")
+  posts     Post[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Post {
+  id          String     @id @default(cuid())
+  title       String
+  slug        String     @unique
+  excerpt     String?
+  content     String
+  coverImage  String?
+  // POST / ESSAY，应用层通过 zod 校验约束（与 SQLite Schema 保持一致，使用 String）
+  type        String     @default("POST")
+  // 与 SQLite Schema 保持一致（String），应用层通过 zod 校验约束为 DRAFT / PUBLISHED
+  status      String     @default("DRAFT")
+  views       Int        @default(0)
+  categoryId  String
+  authorId    String
+  publishedAt DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  category Category @relation(fields: [categoryId], references: [id])
+  author   User     @relation(fields: [authorId], references: [id])
+  tags     PostTag[]
+  comments Comment[]
+
+  @@index([status, publishedAt])
+  @@index([categoryId])
+  @@index([authorId])
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  posts       Post[]
+  createdAt   DateTime @default(now())
+}
+
+model Tag {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  posts     PostTag[]
+  createdAt DateTime  @default(now())
+}
+
+model PostTag {
+  postId String
+  tagId  String
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+}
+
+model SiteSetting {
+  id              String   @id @default(cuid())
+  siteTitle       String
+  siteDescription String
+  authorName      String
+  authorBio       String
+  avatar          String?
+  // 与 SQLite Schema 保持一致，使用 JSON 字符串存储
+  socialLinks     String   @default("{}")
+  commentEnabled  Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  coverImage  String?
+  link        String?
+  repo        String?
+  // JSON 数组字符串，应用层负责解析
+  tags        String   @default("[]")
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Note {
+  id        String   @id @default(cuid())
+  content   String
+  // JSON 数组字符串，应用层负责解析
+  images    String   @default("[]")
+  mood      String?
+  likes     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Friend {
+  id          String   @id @default(cuid())
+  name        String
+  url         String
+  avatar      String?
+  description String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model Comment {
+  id         String    @id @default(cuid())
+  postId     String
+  parentId   String?
+  nickname   String
+  email      String?
+  website    String?
+  content    String
+  isApproved Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+
+  post     Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies  Comment[] @relation("CommentReplies")
+
+  @@index([postId])
+  @@index([parentId])
+}

@@ -1,0 +1,50 @@
+import type { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { projectSchema } from "@/lib/validators";
+import { parseStringArray, serializeStringArray } from "@/lib/utils";
+import { ok, fail, requireAdmin, handleApiError, readJsonBody } from "@/lib/api";
+
+/** 后台项目列表（按 sortOrder 升序） */
+export async function GET() {
+  const session = await requireAdmin();
+  if (!session) return fail("未登录", 401);
+  try {
+    const projects = await prisma.project.findMany({
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    });
+    return ok(projects.map((p) => ({ ...p, tags: parseStringArray(p.tags) })));
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+/** 新建项目（sortOrder 自动设为当前最大值 + 1） */
+export async function POST(request: NextRequest) {
+  const session = await requireAdmin();
+  if (!session) return fail("未登录", 401);
+  try {
+    const bodyResult = await readJsonBody(request);
+    if (!bodyResult.ok) return bodyResult.response;
+
+    const parsed = projectSchema.safeParse(bodyResult.data);
+    if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
+
+    const max = await prisma.project.aggregate({ _max: { sortOrder: true } });
+    const sortOrder = (max._max.sortOrder ?? -1) + 1;
+
+    const project = await prisma.project.create({
+      data: {
+        title: parsed.data.title,
+        description: parsed.data.description,
+        coverImage: parsed.data.coverImage || null,
+        link: parsed.data.link || null,
+        repo: parsed.data.repo || null,
+        tags: serializeStringArray(parsed.data.tags),
+        sortOrder,
+      },
+    });
+    return ok({ ...project, tags: parseStringArray(project.tags) }, { status: 201 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

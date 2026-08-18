@@ -1,0 +1,218 @@
+/* 代码高亮（浅色：GitHub 主题） */
+@import "highlight.js/styles/github.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ========== 主题变量 ========== */
+:root {
+  --background: 255 255 255;
+  --foreground: 24 24 27;
+  --card: 255 255 255;
+  --card-foreground: 24 24 27;
+  --muted: 244 244 245;
+  --muted-foreground: 113 113 122;
+  --border: 228 228 231;
+  --input: 228 228 231;
+  --ring: 37 99 235;
+  --primary: 29 78 216;
+  --primary-foreground: 255 255 255;
+  --secondary: 244 244 245;
+  --secondary-foreground: 24 24 27;
+  --accent: 219 234 254;
+  --accent-foreground: 30 64 175;
+  --destructive: 239 68 68;
+  --destructive-foreground: 255 255 255;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: 9 9 11;
+  --foreground: 250 250 250;
+  --card: 16 16 18;
+  --card-foreground: 250 250 250;
+  --muted: 28 28 31;
+  --muted-foreground: 161 161 170;
+  --border: 39 39 42;
+  --input: 39 39 42;
+  --ring: 96 165 250;
+  --primary: 59 130 246;
+  --primary-foreground: 255 255 255;
+  --secondary: 28 28 31;
+  --secondary-foreground: 250 250 250;
+  --accent: 30 58 138;
+  --accent-foreground: 147 197 253;
+  --destructive: 239 68 68;
+  --destructive-foreground: 255 255 255;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  ::selection {
+    @apply bg-primary/20;
+  }
+}
+
+/* ========== Markdown 排版（prose）========== */
+.prose-custom {
+  @apply prose prose-zinc max-w-none dark:prose-invert;
+}
+
+.prose-custom h1,
+.prose-custom h2,
+.prose-custom h3,
+.prose-custom h4 {
+  @apply scroll-mt-24 font-semibold tracking-tight;
+}
+
+.prose-custom h2 {
+  @apply mt-10 border-b border-border pb-2;
+}
+
+.prose-custom pre {
+  @apply my-5 overflow-x-auto rounded-lg border border-border bg-muted p-4 text-sm;
+}
+
+.prose-custom code {
+  @apply rounded bg-muted px-1.5 py-0.5 text-[0.85em] text-foreground;
+}
+
+.prose-custom pre code {
+  @apply bg-transparent p-0;
+}
+
+.prose-custom table {
+  @apply block overflow-x-auto;
+}
+
+.prose-custom a {
+  @apply font-normal no-underline hover:underline;
+}
+
+/* ========== 代码高亮（深色：GitHub Dark 调色板）========== */
+.dark {
+  --hljs-bg: #0d1117;
+  --hljs-fg: #c9d1d9;
+  --hljs-comment: #8b949e;
+  --hljs-keyword: #ff7b72;
+  --hljs-string: #a5d6ff;
+  --hljs-number: #79c0ff;
+  --hljs-title: #d2a8ff;
+  --hljs-attr: #79c0ff;
+  --hljs-built-in: #ffa657;
+  --hljs-meta: #ffa657;
+  --hljs-literal: #79c0ff;
+  --hljs-symbol: #79c0ff;
+  --hljs-tag: #7ee787;
+  --hljs-selector: #7ee787;
+  --hljs-operator: #ff7b72;
+}
+
+.dark pre code.hljs,
+.dark code.hljs {
+  background: var(--hljs-bg);
+  color: var(--hljs-fg);
+}
+
+.dark .hljs-comment,
+.dark .hljs-quote {
+  color: var(--hljs-comment);
+}
+
+.dark .hljs-keyword,
+.dark .hljs-selector-tag,
+.dark .hljs-operator,
+.dark .hljs-doctag,
+.dark .hljs-template-tag {
+  color: var(--hljs-keyword);
+}
+
+.dark .hljs-string,
+.dark .hljs-regexp,
+.dark .hljs-addition,
+.dark .hljs-meta-string {
+  color: var(--hljs-string);
+}
+
+.dark .hljs-number,
+.dark .hljs-literal,
+.dark .hljs-symbol,
+.dark .hljs-bullet,
+.dark .hljs-variable,
+.dark .hljs-template-variable,
+.dark .hljs-attribute {
+  color: var(--hljs-number);
+}
+
+.dark .hljs-title,
+.dark .hljs-title.class_,
+.dark .hljs-title.function_,
+.dark .hljs-section,
+.dark .hljs-built_in,
+.dark .hljs-type {
+  color: var(--hljs-title);
+}
+
+.dark .hljs-attr,
+.dark .hljs-params,
+.dark .hljs-property,
+.dark .hljs-name,
+.dark .hljs-selector-id,
+.dark .hljs-selector-class {
+  color: var(--hljs-attr);
+}
+
+.dark .hljs-tag,
+.dark .hljs-selector-pseudo {
+  color: var(--hljs-tag);
+}
+
+.dark .hljs-meta,
+.dark .hljs-emphasis {
+  color: var(--hljs-meta);
+  font-style: italic;
+}
+
+/* ========== 入场动效 ========== */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ========== 滚动条 ========== */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-muted-foreground/30;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-muted-foreground/50;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}

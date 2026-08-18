@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.corepack
+.env
+.env.*
+.pnpm-store
+public/uploads/*
+*.md
+*.db
+*.db-journal
+prisma/dev.db
+Dockerfile
+docker-compose.yml

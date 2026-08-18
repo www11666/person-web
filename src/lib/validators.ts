@@ -1,0 +1,193 @@
+/**
+ * 服务端输入校验（zod）
+ */
+import { z } from "zod";
+import { POST_STATUSES, POST_TYPES } from "@/types";
+
+// 允许中文 URL 标识（Next.js 会自动编码），其余仅小写字母、数字与连字符
+const slugPattern = /^[a-z0-9\u4e00-\u9fa5]+(?:-[a-z0-9\u4e00-\u9fa5]+)*$/;
+const socialKeyPattern = /^[a-zA-Z][a-zA-Z0-9_-]{0,30}$/;
+const httpUrlPattern = /^https?:\/\/.+/i;
+
+/** 登录表单 */
+export const loginSchema = z.object({
+  username: z
+    .string({ required_error: "请输入用户名", invalid_type_error: "请输入用户名" })
+    .min(1, "请输入用户名")
+    .max(50, "用户名过长"),
+  password: z
+    .string({ required_error: "请输入密码", invalid_type_error: "请输入密码" })
+    .min(1, "请输入密码")
+    .max(100, "密码过长"),
+});
+
+/** 注册表单 */
+export const registerSchema = z
+  .object({
+    username: z
+      .string({ required_error: "请输入用户名", invalid_type_error: "请输入用户名" })
+      .trim()
+      .min(3, "用户名至少 3 位")
+      .max(50, "用户名过长")
+      .regex(/^[a-zA-Z0-9_]+$/, "用户名仅支持字母、数字与下划线"),
+    email: z
+      .string({ required_error: "请输入邮箱", invalid_type_error: "请输入邮箱" })
+      .trim()
+      .toLowerCase()
+      .max(200, "邮箱过长")
+      .email("邮箱格式不正确"),
+    password: z
+      .string({ required_error: "请输入密码", invalid_type_error: "请输入密码" })
+      .min(8, "密码至少 8 位")
+      .max(100, "密码过长"),
+    confirmPassword: z
+      .string({ required_error: "请再次输入密码", invalid_type_error: "请再次输入密码" })
+      .min(1, "请再次输入密码"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "两次输入的密码不一致",
+    path: ["confirmPassword"],
+  });
+
+/** 文章表单 */
+export const postSchema = z.object({
+  title: z.string().trim().min(1, "标题不能为空").max(200, "标题过长"),
+  slug: z
+    .string()
+    .trim()
+    .min(1, "URL 标识不能为空")
+    .max(120, "URL 标识过长")
+    .regex(slugPattern, "URL 标识仅支持小写字母、数字、中文与连字符"),
+  excerpt: z.string().trim().max(500, "摘要过长").optional().or(z.literal("")),
+  content: z.string().min(1, "正文不能为空").max(100_000, "正文过长"),
+  coverImage: z.string().trim().max(500, "封面图地址过长").optional().or(z.literal("")),
+  type: z.enum(POST_TYPES),
+  status: z.enum(POST_STATUSES),
+  categoryId: z.string().min(1, "请选择分类"),
+  tagIds: z.array(z.string()).max(10, "标签数量过多").default([]),
+  publishedAt: z.string().datetime().nullable().optional(),
+});
+
+/** 分类表单 */
+export const categorySchema = z.object({
+  name: z.string().trim().min(1, "分类名称不能为空").max(50, "分类名称过长"),
+  slug: z
+    .string()
+    .trim()
+    .min(1, "URL 标识不能为空")
+    .max(80, "URL 标识过长")
+    .regex(slugPattern, "URL 标识仅支持小写字母、数字、中文与连字符"),
+  description: z.string().trim().max(300, "描述过长").optional().or(z.literal("")),
+});
+
+/** 标签表单 */
+export const tagSchema = z.object({
+  name: z.string().trim().min(1, "标签名称不能为空").max(50, "标签名称过长"),
+  slug: z
+    .string()
+    .trim()
+    .min(1, "URL 标识不能为空")
+    .max(80, "URL 标识过长")
+    .regex(slugPattern, "URL 标识仅支持小写字母、数字、中文与连字符"),
+});
+
+/** 站点设置表单 */
+export const settingsSchema = z.object({
+  siteTitle: z.string().trim().min(1, "博客标题不能为空").max(100, "博客标题过长"),
+  siteDescription: z.string().trim().max(300, "博客描述过长"),
+  authorName: z.string().trim().min(1, "作者姓名不能为空").max(50, "作者姓名过长"),
+  authorBio: z.string().trim().max(500, "作者简介过长"),
+  avatar: z.string().trim().max(500, "头像地址过长").optional().or(z.literal("")),
+  socialLinks: z
+    .record(z.string().regex(socialKeyPattern), z.string().trim().max(500))
+    .refine((links) => Object.keys(links).length <= 20, {
+      message: "社交链接数量不能超过 20 个",
+    }),
+  commentEnabled: z.boolean().default(true),
+});
+
+/** 搜索参数 */
+export const searchQuerySchema = z.object({
+  q: z.string().trim().min(1, "请输入搜索关键词").max(100, "关键词过长"),
+});
+
+/** 修改密码表单 */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ required_error: "请输入当前密码" })
+      .min(1, "请输入当前密码")
+      .max(100, "密码过长"),
+    newPassword: z
+      .string({ required_error: "请输入新密码" })
+      .min(8, "新密码至少 8 位")
+      .max(100, "密码过长"),
+    confirmPassword: z.string({ required_error: "请再次输入新密码" }).min(1, "请再次输入新密码"),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "两次输入的新密码不一致",
+    path: ["confirmPassword"],
+  });
+
+/** 项目表单 */
+export const projectSchema = z.object({
+  title: z.string().trim().min(1, "项目名称不能为空").max(100, "项目名称过长"),
+  description: z.string().trim().min(1, "项目描述不能为空").max(2000, "项目描述过长"),
+  coverImage: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
+  link: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || httpUrlPattern.test(v), "项目链接需以 http:// 或 https:// 开头")
+    .optional()
+    .or(z.literal("")),
+  repo: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === "" || httpUrlPattern.test(v), "仓库地址需以 http:// 或 https:// 开头")
+    .optional()
+    .or(z.literal("")),
+  tags: z.array(z.string().trim().min(1, "标签不能为空").max(30, "单个标签过长")).max(20, "标签数量过多").default([]),
+});
+
+/** 说说表单 */
+export const noteSchema = z.object({
+  content: z.string().trim().min(1, "内容不能为空").max(5000, "内容过长"),
+  images: z.array(z.string().trim().max(500, "图片地址过长")).max(9, "最多 9 张图片").default([]),
+  mood: z.string().trim().max(20, "心情标签过长").optional().or(z.literal("")),
+});
+
+/** 友链表单 */
+export const friendSchema = z.object({
+  name: z.string().trim().min(1, "站点名称不能为空").max(50, "名称过长"),
+  url: z
+    .string()
+    .trim()
+    .min(1, "链接不能为空")
+    .max(500, "链接过长")
+    .refine((v) => httpUrlPattern.test(v), "链接需以 http:// 或 https:// 开头"),
+  avatar: z.string().trim().max(500, "头像地址过长").optional().or(z.literal("")),
+  description: z.string().trim().max(300, "描述过长").optional().or(z.literal("")),
+});
+
+/** 访客评论提交 */
+export const commentSchema = z.object({
+  postId: z.string().min(1, "缺少文章 ID"),
+  parentId: z.string().min(1).optional().or(z.literal("")),
+  nickname: z.string().trim().min(1, "昵称不能为空").max(50, "昵称过长"),
+  email: z.string().trim().min(1, "邮箱不能为空").max(200, "邮箱过长").email("邮箱格式不正确"),
+  website: z
+    .string()
+    .trim()
+    .max(500, "网址过长")
+    .refine((v) => v === "" || httpUrlPattern.test(v), "网址需以 http:// 或 https:// 开头")
+    .optional()
+    .or(z.literal("")),
+  content: z.string().trim().min(1, "评论内容不能为空").max(2000, "评论内容过长"),
+});
+
+/** 分页参数 */
+export const pageQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+});
