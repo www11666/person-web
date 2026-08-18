@@ -4,7 +4,8 @@ import { categorySchema } from "@/lib/validators";
 import {
   ok,
   fail,
-  requireAdmin,
+  requireUser,
+  ownerWhere,
   handleApiError,
   isUniqueConstraintError,
   readJsonBody,
@@ -12,11 +13,12 @@ import {
 
 /** 分类列表 */
 export async function GET() {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
     const categories = await prisma.category.findMany({
+      where: ownerWhere(session),
       orderBy: { createdAt: "asc" },
       include: {
         _count: { select: { posts: true } },
@@ -30,7 +32,7 @@ export async function GET() {
 
 /** 新建分类 */
 export async function POST(request: NextRequest) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
@@ -47,6 +49,7 @@ export async function POST(request: NextRequest) {
         name: parsed.data.name,
         slug: parsed.data.slug,
         description: parsed.data.description || null,
+        userId: session.user.id,
       },
     });
     return ok(category, { status: 201 });
