@@ -191,3 +191,15 @@ export const commentSchema = z.object({
 export const pageQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
 });
+
+/** 个人资料表单 */
+export const profileSchema = z.object({
+  name: z.string().trim().min(1, "昵称不能为空").max(50, "昵称过长"),
+  avatar: z.string().trim().max(500, "头像地址过长").optional().or(z.literal("")),
+  bio: z.string().trim().max(500, "简介过长").optional().or(z.literal("")),
+  socialLinks: z
+    .record(z.string().regex(socialKeyPattern), z.string().trim().max(500))
+    .refine((links) => Object.keys(links).length <= 20, {
+      message: "社交链接数量不能超过 20 个",
+    }),
+});
