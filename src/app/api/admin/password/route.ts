@@ -5,10 +5,10 @@
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { changePasswordSchema } from "@/lib/validators";
-import { ok, fail, requireAdmin, handleApiError } from "@/lib/api";
+import { ok, fail, requireUser, handleApiError } from "@/lib/api";
 
 export async function PUT(request: Request) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {

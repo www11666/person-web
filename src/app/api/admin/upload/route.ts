@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { ok, fail, requireAdmin } from "@/lib/api";
+import { ok, fail, requireUser } from "@/lib/api";
 
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 // 预留 form-data 边界等开销的宽松上限，用于 Content-Length 预检
@@ -45,8 +45,10 @@ function detectImageType(buf: Buffer): string | null {
 
 /** 封面图上传：校验文件真实类型（魔数）与大小，保存到 public/uploads */
 export async function POST(request: Request) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
+  const userId = session.user?.id;
+  if (!userId) return fail("登录状态异常，请重新登录", 401);
 
   try {
     // 先按 Content-Length 做粗校验，避免超大请求体被 formData 整体读入内存
@@ -72,13 +74,13 @@ export async function POST(request: Request) {
     }
 
     const filename = `${Date.now()}-${randomUUID()}.${extension}`;
-    const uploadDir = path.join(process.cwd(), "public", "uploads");
+    const uploadDir = path.join(process.cwd(), "public", "uploads", userId);
     const filePath = path.join(uploadDir, filename);
 
     await mkdir(uploadDir, { recursive: true });
     await writeFile(filePath, bytes);
 
-    return ok({ url: `/uploads/${filename}`, filename }, { status: 201 });
+    return ok({ url: `/uploads/${userId}/${filename}`, filename }, { status: 201 });
   } catch (error) {
     console.error("封面上传失败：", error);
     return fail("上传失败，请稍后重试", 500);
