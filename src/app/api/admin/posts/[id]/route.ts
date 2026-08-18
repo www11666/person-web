@@ -3,7 +3,7 @@ import { postSchema } from "@/lib/validators";
 import {
   ok,
   fail,
-  requireAdmin,
+  requireUser,
   handleApiError,
   isUniqueConstraintError,
   isForeignKeyConstraintError,
@@ -21,7 +21,7 @@ export async function PUT(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
@@ -45,11 +45,15 @@ export async function PUT(
     if (tags.length !== tagIds.length) return fail("所选标签不存在", 400);
 
     const updated = await prisma.$transaction(async (tx) => {
-      // 读取原发布时间：省略 publishedAt 时应保留原值，而非重置为当前时间
-      const existing = await tx.post.findUnique({
-        where: { id: params.id },
-        select: { publishedAt: true },
+      // 归属校验：USER 只能改自己的文章，ADMIN 可改任意文章
+      const owned = await tx.post.findFirst({
+        where:
+          session.user.role === "ADMIN"
+            ? { id: params.id }
+            : { id: params.id, authorId: session.user.id },
+        select: { id: true, publishedAt: true },
       });
+      if (!owned) return null;
 
       // 先清空旧标签关联，再写入新标签关联
       await tx.postTag.deleteMany({ where: { postId: params.id } });
@@ -69,7 +73,7 @@ export async function PUT(
               ? null
               : data.publishedAt
                 ? new Date(data.publishedAt)
-                : existing?.publishedAt ?? new Date(),
+                : owned.publishedAt ?? new Date(),
           tags: {
             create: tagIds.map((tagId) => ({ tagId })),
           },
@@ -78,6 +82,7 @@ export async function PUT(
       });
     });
 
+    if (!updated) return fail("文章不存在", 404);
     return ok(updated);
   } catch (error) {
     if (isUniqueConstraintError(error)) {
@@ -103,11 +108,16 @@ export async function DELETE(
   _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
-    await prisma.post.delete({ where: { id: params.id } });
+    const where =
+      session.user.role === "ADMIN"
+        ? { id: params.id }
+        : { id: params.id, authorId: session.user.id };
+    const result = await prisma.post.deleteMany({ where });
+    if (result.count === 0) return fail("文章不存在", 404);
     return ok({ id: params.id });
   } catch (error) {
     if (

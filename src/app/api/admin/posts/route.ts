@@ -4,7 +4,8 @@ import { postSchema } from "@/lib/validators";
 import {
   ok,
   fail,
-  requireAdmin,
+  requireUser,
+  ownerWhere,
   handleApiError,
   isUniqueConstraintError,
   isForeignKeyConstraintError,
@@ -19,7 +20,7 @@ const postInclude = {
 
 /** 后台文章列表：分页 + 关键词搜索 + 状态筛选 */
 export async function GET(request: NextRequest) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
@@ -31,7 +32,9 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get("status") ?? "";
     const type = searchParams.get("type") ?? "POST";
 
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = {
+      ...ownerWhere(session, "authorId"),
+    };
     if (type === "POST" || type === "ESSAY") {
       where.type = type;
     }
@@ -67,7 +70,7 @@ export async function GET(request: NextRequest) {
 
 /** 新建文章 */
 export async function POST(request: NextRequest) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
