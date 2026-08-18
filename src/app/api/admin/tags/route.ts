@@ -4,7 +4,8 @@ import { tagSchema } from "@/lib/validators";
 import {
   ok,
   fail,
-  requireAdmin,
+  requireUser,
+  ownerWhere,
   handleApiError,
   isUniqueConstraintError,
   readJsonBody,
@@ -12,11 +13,12 @@ import {
 
 /** 标签列表 */
 export async function GET() {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
     const tags = await prisma.tag.findMany({
+      where: ownerWhere(session),
       orderBy: { createdAt: "asc" },
       include: { _count: { select: { posts: true } } },
     });
@@ -28,7 +30,7 @@ export async function GET() {
 
 /** 新建标签 */
 export async function POST(request: NextRequest) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
@@ -41,7 +43,11 @@ export async function POST(request: NextRequest) {
     }
 
     const tag = await prisma.tag.create({
-      data: { name: parsed.data.name, slug: parsed.data.slug },
+      data: {
+        name: parsed.data.name,
+        slug: parsed.data.slug,
+        userId: session.user.id,
+      },
     });
     return ok(tag, { status: 201 });
   } catch (error) {

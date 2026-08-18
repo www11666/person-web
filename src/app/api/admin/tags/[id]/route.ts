@@ -3,7 +3,7 @@ import { tagSchema } from "@/lib/validators";
 import {
   ok,
   fail,
-  requireAdmin,
+  requireUser,
   handleApiError,
   isUniqueConstraintError,
   readJsonBody,
@@ -14,7 +14,7 @@ export async function PUT(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
@@ -25,6 +25,15 @@ export async function PUT(
     if (!parsed.success) {
       return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
     }
+
+    // 归属校验：USER 只能改自己的标签，ADMIN 可改任意标签
+    const owned = await prisma.tag.findFirst({
+      where:
+        session.user.role === "ADMIN"
+          ? { id: params.id }
+          : { id: params.id, userId: session.user.id },
+    });
+    if (!owned) return fail("标签不存在", 404);
 
     const tag = await prisma.tag.update({
       where: { id: params.id },
@@ -52,11 +61,16 @@ export async function DELETE(
   _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await requireAdmin();
+  const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
-    await prisma.tag.delete({ where: { id: params.id } });
+    const where =
+      session.user.role === "ADMIN"
+        ? { id: params.id }
+        : { id: params.id, userId: session.user.id };
+    const result = await prisma.tag.deleteMany({ where });
+    if (result.count === 0) return fail("标签不存在", 404);
     return ok({ id: params.id });
   } catch (error) {
     if (
