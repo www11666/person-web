@@ -8,46 +8,44 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     /\/$/,
     ""
   );
-
-  const [posts, categories, tags] = await Promise.all([
-    prisma.post.findMany({
-      where: { type: "POST", status: "PUBLISHED", publishedAt: { not: null } },
-      orderBy: { publishedAt: "desc" },
-      select: { slug: true, updatedAt: true },
-    }),
-    prisma.category.findMany({ select: { slug: true } }),
-    prisma.tag.findMany({ select: { slug: true } }),
-  ]);
-
   const now = new Date();
 
-  const staticPages = ["", "/archive", "/tag", "/about"].map((path) => ({
-    url: `${baseUrl}${path}`,
-    lastModified: now,
-    changeFrequency: "weekly" as const,
-    priority: path === "" ? 1 : 0.6,
-  }));
+  const users = await prisma.user.findMany({
+    select: { username: true },
+  });
+
+  const sitePages = users.flatMap((user) => [
+    {
+      url: `${baseUrl}/u/${user.username}`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    },
+    {
+      url: `${baseUrl}/u/${user.username}/archive`,
+      lastModified: now,
+      changeFrequency: "weekly" as const,
+      priority: 0.6,
+    },
+  ]);
+
+  const posts = await prisma.post.findMany({
+    where: { status: "PUBLISHED", publishedAt: { not: null } },
+    orderBy: { publishedAt: "desc" },
+    select: {
+      slug: true,
+      type: true,
+      updatedAt: true,
+      author: { select: { username: true } },
+    },
+  });
 
   const postPages = posts.map((post) => ({
-    url: `${baseUrl}/blog/${encodeURIComponent(post.slug)}`,
+    url: `${baseUrl}/u/${post.author.username}/${post.type === "ESSAY" ? "essay" : "blog"}/${encodeURIComponent(post.slug)}`,
     lastModified: post.updatedAt,
     changeFrequency: "monthly" as const,
-    priority: 0.8,
+    priority: 0.7,
   }));
 
-  const categoryPages = categories.map((category) => ({
-    url: `${baseUrl}/category/${encodeURIComponent(category.slug)}`,
-    lastModified: now,
-    changeFrequency: "weekly" as const,
-    priority: 0.5,
-  }));
-
-  const tagPages = tags.map((tag) => ({
-    url: `${baseUrl}/tag/${encodeURIComponent(tag.slug)}`,
-    lastModified: now,
-    changeFrequency: "weekly" as const,
-    priority: 0.4,
-  }));
-
-  return [...staticPages, ...postPages, ...categoryPages, ...tagPages];
+  return [...sitePages, ...postPages];
 }
