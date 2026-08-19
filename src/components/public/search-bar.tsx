@@ -5,7 +5,7 @@ import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-export function SearchBar() {
+export function SearchBar({ username }: { username: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState("");
@@ -14,7 +14,7 @@ export function SearchBar() {
     event.preventDefault();
     const q = keyword.trim();
     if (!q) return;
-    router.push(`/search?q=${encodeURIComponent(q)}`);
+    router.push(`/u/${username}/search?q=${encodeURIComponent(q)}`);
     setOpen(false);
     setKeyword("");
   }
