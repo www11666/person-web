@@ -8,6 +8,9 @@ import {
   Eye,
   ArrowRight,
 } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,14 +26,26 @@ import {
 } from "@/components/ui/table";
 
 export default async function DashboardPage() {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
+  const authorScope =
+    session.user.role === "ADMIN" ? {} : { authorId: session.user.id };
+  const userScope =
+    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+
   const [postCount, publishedCount, categoryCount, tagCount, totalViews, recentPosts] =
     await Promise.all([
-      prisma.post.count(),
-      prisma.post.count({ where: { status: "PUBLISHED" } }),
-      prisma.category.count(),
-      prisma.tag.count(),
-      prisma.post.aggregate({ _sum: { views: true } }),
+      prisma.post.count({ where: { ...authorScope } }),
+      prisma.post.count({ where: { status: "PUBLISHED", ...authorScope } }),
+      prisma.category.count({ where: { ...userScope } }),
+      prisma.tag.count({ where: { ...userScope } }),
+      prisma.post.aggregate({
+        where: { ...authorScope },
+        _sum: { views: true },
+      }),
       prisma.post.findMany({
+        where: { ...authorScope },
         orderBy: { updatedAt: "desc" },
         take: 5,
         select: {

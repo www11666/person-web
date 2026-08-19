@@ -1,3 +1,6 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { TagManager } from "@/components/admin/tag-manager";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +10,14 @@ export const metadata = {
 };
 
 export default async function AdminTagsPage() {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
+  const userScope =
+    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+
   const tags = await prisma.tag.findMany({
+    where: { ...userScope },
     orderBy: { createdAt: "asc" },
     include: { _count: { select: { posts: true } } },
   });

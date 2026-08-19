@@ -1,3 +1,6 @@
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { CommentFilterBar, CommentList } from "@/components/admin/comment-list";
 import { Pagination } from "@/components/public/pagination";
@@ -12,11 +15,21 @@ export default async function AdminCommentsPage({
 }: {
   searchParams: { status?: string; page?: string };
 }) {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
   const rawPage = Number(searchParams.page);
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const status = searchParams.status ?? "all";
 
-  const where: { isApproved?: boolean } = {};
+  const commentScope =
+    session.user.role === "ADMIN"
+      ? {}
+      : { post: { authorId: session.user.id } };
+
+  const where: { isApproved?: boolean; post?: { authorId: string } } = {
+    ...commentScope,
+  };
   if (status === "approved") where.isApproved = true;
   else if (status === "unapproved") where.isApproved = false;
 

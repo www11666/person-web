@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
 import { PostFilterBar } from "@/components/admin/post-filter-bar";
@@ -24,12 +27,18 @@ export default async function AdminEssaysPage({
 }: {
   searchParams: { page?: string; search?: string; status?: string };
 }) {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
   const rawPage = Number(searchParams.page);
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const keyword = searchParams.search?.trim() ?? "";
   const status = searchParams.status ?? "";
 
-  const where: Record<string, unknown> = { type: "ESSAY" };
+  const authorScope =
+    session.user.role === "ADMIN" ? {} : { authorId: session.user.id };
+
+  const where: Record<string, unknown> = { type: "ESSAY", ...authorScope };
   if (status === "DRAFT" || status === "PUBLISHED") where.status = status;
   if (keyword) where.OR = [{ title: { contains: keyword } }, { content: { contains: keyword } }];
 

@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { parseStringArray } from "@/lib/utils";
 import { ProjectActions } from "@/components/admin/project-actions";
@@ -17,7 +20,14 @@ import {
 export const metadata = { title: "项目管理" };
 
 export default async function AdminProjectsPage() {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
+  const userScope =
+    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+
   const projects = await prisma.project.findMany({
+    where: { ...userScope },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
 

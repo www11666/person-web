@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { parseStringArray, formatDate } from "@/lib/utils";
 import { NoteActions } from "@/components/admin/note-actions";
@@ -17,7 +20,16 @@ import {
 export const metadata = { title: "说说管理" };
 
 export default async function AdminNotesPage() {
-  const notes = await prisma.note.findMany({ orderBy: { createdAt: "desc" } });
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
+  const userScope =
+    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+
+  const notes = await prisma.note.findMany({
+    where: { ...userScope },
+    orderBy: { createdAt: "desc" },
+  });
 
   return (
     <div className="flex flex-col gap-6">
