@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { EmptyState } from "@/components/ui/empty-state";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "友链", description: "我的朋友们" };
 
-export default async function FriendPage() {
+export default async function FriendPage({ params }: { params: { username: string } }) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
   const friends = await prisma.friend.findMany({
+    where: { userId: user.id },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
 

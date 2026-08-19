@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { searchQuerySchema } from "@/lib/validators";
 import { SearchForm } from "@/components/public/search-form";
 import { PostCard } from "@/components/public/post-card";
@@ -17,20 +19,25 @@ const isSqlite = (process.env.DATABASE_URL ?? "").startsWith("file:");
 const matchMode = isSqlite ? undefined : ("insensitive" as const);
 
 export default async function SearchPage({
+  params,
   searchParams,
 }: {
+  params: { username: string };
   searchParams: { q?: string };
 }) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
   const parsed = searchQuerySchema.safeParse({ q: searchParams.q ?? "" });
   const keyword = parsed.success ? parsed.data.q : "";
 
-  const posts = keyword ? await searchPosts(keyword) : [];
+  const posts = keyword ? await searchPosts(keyword, user.id) : [];
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-4 py-4">
         <h1 className="text-3xl font-bold tracking-tight">搜索</h1>
-        <SearchForm defaultValue={searchParams.q ?? ""} />
+        <SearchForm defaultValue={searchParams.q ?? ""} username={user.username} />
       </header>
 
       {!keyword ? (
@@ -47,7 +54,7 @@ export default async function SearchPage({
           </p>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {posts.map((post) => (
-              <PostCard key={post.id} post={post} />
+              <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} />
             ))}
           </div>
         </div>
@@ -56,12 +63,13 @@ export default async function SearchPage({
   );
 }
 
-async function searchPosts(keyword: string) {
+async function searchPosts(keyword: string, authorId: string) {
   return prisma.post.findMany({
     where: {
       type: "POST",
       status: "PUBLISHED",
       publishedAt: { not: null },
+      authorId,
       OR: [
         { title: { contains: keyword, ...(matchMode ? { mode: matchMode } : {}) } },
         { content: { contains: keyword, ...(matchMode ? { mode: matchMode } : {}) } },

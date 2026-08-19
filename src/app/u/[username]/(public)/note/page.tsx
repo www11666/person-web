@@ -1,16 +1,26 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { parseStringArray, formatDate } from "@/lib/utils";
 import { MarkdownRenderer } from "@/components/public/markdown-renderer";
 import { NoteLikeButton } from "@/components/public/note-like-button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "说说", description: "碎碎念与日常" };
 
-export default async function NotePage() {
-  const notes = await prisma.note.findMany({ orderBy: { createdAt: "desc" } });
+export default async function NotePage({ params }: { params: { username: string } }) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
+  const notes = await prisma.note.findMany({
+    where: { userId: user.id },
+    orderBy: { createdAt: "desc" },
+  });
 
   return (
     <div className="flex flex-col gap-8">

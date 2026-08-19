@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-export function SearchForm({ defaultValue = "" }: { defaultValue?: string }) {
+export function SearchForm({ defaultValue = "", username }: { defaultValue?: string; username: string }) {
   const router = useRouter();
   const [keyword, setKeyword] = useState(defaultValue);
 
-  // 同路由切换关键词时同步输入框（如从 /search?q=a 跳到 /search?q=b）
+  // 同路由切换关键词时同步输入框（如从 /u/[username]/search?q=a 跳到 ?q=b）
   useEffect(() => {
     setKeyword(defaultValue);
   }, [defaultValue]);
@@ -19,7 +19,7 @@ export function SearchForm({ defaultValue = "" }: { defaultValue?: string }) {
     event.preventDefault();
     const q = keyword.trim();
     if (!q) return;
-    router.push(`/search?q=${encodeURIComponent(q)}`);
+    router.push(`/u/${username}/search?q=${encodeURIComponent(q)}`);
   }
 
   return (

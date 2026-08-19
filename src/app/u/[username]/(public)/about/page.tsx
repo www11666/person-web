@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Github, Mail, Twitter, Globe, AtSign, UserRound } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { parseSocialLinks } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -21,11 +21,11 @@ const SOCIAL_ICONS: Record<string, typeof Github> = {
   website: Globe,
 };
 
-export default async function AboutPage() {
-  const setting = await prisma.siteSetting.findUnique({ where: { id: "singleton" } });
-  if (!setting) notFound();
+export default async function AboutPage({ params }: { params: { username: string } }) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
 
-  const links = parseSocialLinks(setting.socialLinks);
+  const links = parseSocialLinks(user.socialLinks);
 
   return (
     <div className="flex flex-col gap-8">
@@ -36,8 +36,8 @@ export default async function AboutPage() {
 
       <div className="flex flex-col items-center gap-6 rounded-xl border border-border bg-card p-8 text-center sm:flex-row sm:text-left">
         <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-full border-4 border-primary/20">
-          {setting.avatar ? (
-            <Image src={setting.avatar} alt={setting.authorName} fill className="object-cover" />
+          {user.avatar ? (
+            <Image src={user.avatar} alt={user.name} fill className="object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center bg-primary/10">
               <UserRound className="h-12 w-12 text-primary/50" />
@@ -45,8 +45,8 @@ export default async function AboutPage() {
           )}
         </div>
         <div className="flex flex-col gap-3">
-          <h2 className="text-2xl font-bold tracking-tight">{setting.authorName}</h2>
-          <p className="max-w-xl text-muted-foreground">{setting.authorBio}</p>
+          <h2 className="text-2xl font-bold tracking-tight">{user.name}</h2>
+          {user.bio && <p className="max-w-xl text-muted-foreground">{user.bio}</p>}
           <div className="flex justify-center gap-2 sm:justify-start">
             {Object.entries(links)
               .filter(([, value]) => value)
@@ -68,11 +68,6 @@ export default async function AboutPage() {
               })}
           </div>
         </div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-card p-8">
-        <h3 className="mb-4 text-xl font-semibold tracking-tight">关于本站</h3>
-        <p className="leading-relaxed text-muted-foreground">{setting.siteDescription}</p>
       </div>
     </div>
   );

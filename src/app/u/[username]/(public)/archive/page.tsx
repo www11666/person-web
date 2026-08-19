@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import dayjs from "dayjs";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { formatDateShort } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -18,9 +20,17 @@ interface ArchiveItem {
   publishedAt: Date | null;
 }
 
-export default async function ArchivePage() {
+export default async function ArchivePage({ params }: { params: { username: string } }) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
   const posts = await prisma.post.findMany({
-    where: { type: "POST", status: "PUBLISHED", publishedAt: { not: null } },
+    where: {
+      type: "POST",
+      status: "PUBLISHED",
+      publishedAt: { not: null },
+      authorId: user.id,
+    },
     orderBy: { publishedAt: "desc" },
     select: { title: true, slug: true, publishedAt: true },
   });
@@ -63,7 +73,7 @@ export default async function ArchivePage() {
                   <li key={post.slug} className="relative">
                     <span className="absolute -left-[27px] top-2 h-2.5 w-2.5 rounded-full border-2 border-primary bg-background" />
                     <Link
-                      href={`/blog/${post.slug}`}
+                      href={`/u/${user.username}/blog/${post.slug}`}
                       className="group flex items-baseline justify-between gap-4 rounded-md py-1 transition-colors hover:text-primary"
                     >
                       <span className="font-medium transition-colors group-hover:text-primary">

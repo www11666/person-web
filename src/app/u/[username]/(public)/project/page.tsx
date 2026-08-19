@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
 import Image from "next/image";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { parseStringArray } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "项目", description: "我的项目展示" };
 
-export default async function ProjectPage() {
+export default async function ProjectPage({ params }: { params: { username: string } }) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
   const projects = await prisma.project.findMany({
+    where: { userId: user.id },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   });
 
