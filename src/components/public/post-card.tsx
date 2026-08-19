@@ -59,7 +59,7 @@ export function PostCard({ post, hrefPrefix = "/blog" }: { post: PostListItem; h
               {post.tags.map(({ tag }) => (
                 <Link
                   key={tag.slug}
-                  href={`/tag/${tag.slug}`}
+                  href={`${hrefPrefix.replace(/\/blog$/, "")}/tag/${tag.slug}`}
                   className="font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
                 >
                   #{tag.name}

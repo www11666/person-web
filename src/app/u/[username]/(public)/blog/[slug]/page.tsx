@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, Eye, Clock, ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser, getSiteSetting } from "@/lib/site";
 import { extractHeadings } from "@/lib/markdown";
 import { formatDate, estimateReadingTime, safeJsonLd } from "@/lib/utils";
 import { MarkdownRenderer } from "@/components/public/markdown-renderer";
@@ -17,16 +18,22 @@ import { Badge } from "@/components/ui/badge";
 export const dynamic = "force-dynamic";
 
 export interface BlogPostPageProps {
-  params: { slug: string };
+  params: { username: string; slug: string };
 }
 
 export async function generateMetadata({
   params,
 }: BlogPostPageProps): Promise<Metadata> {
-  const post = await prisma.post.findUnique({
-    where: { slug: params.slug },
+  const user = await getSiteUser(params.username);
+  if (!user) {
+    return { title: "文章不存在" };
+  }
+
+  const post = await prisma.post.findFirst({
+    where: { slug: params.slug, authorId: user.id },
     select: {
       title: true,
+      slug: true,
       excerpt: true,
       coverImage: true,
       publishedAt: true,
@@ -45,7 +52,7 @@ export async function generateMetadata({
   return {
     title: post.title,
     description: post.excerpt ?? `阅读《${post.title}》`,
-    alternates: { canonical: `${siteUrl}/blog/${params.slug}` },
+    alternates: { canonical: `${siteUrl}/u/${params.username}/blog/${post.slug}` },
     openGraph: {
       type: "article",
       title: post.title,
@@ -64,19 +71,19 @@ export async function generateMetadata({
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
   const [post, setting] = await Promise.all([
-    prisma.post.findUnique({
-      where: { slug: params.slug },
+    prisma.post.findFirst({
+      where: { slug: params.slug, authorId: user.id },
       include: {
         category: true,
         author: { select: { name: true, avatar: true } },
         tags: { select: { tag: { select: { name: true, slug: true } } } },
       },
     }),
-    prisma.siteSetting.findUnique({
-      where: { id: "singleton" },
-      select: { siteTitle: true, commentEnabled: true },
-    }),
+    getSiteSetting(),
   ]);
 
   if (!post || post.status !== "PUBLISHED") {
@@ -96,14 +103,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const [prev, next] = await Promise.all([
     publishedAt
       ? prisma.post.findFirst({
-          where: { status: "PUBLISHED", publishedAt: { lt: publishedAt } },
+          where: { status: "PUBLISHED", publishedAt: { lt: publishedAt }, authorId: user.id },
           orderBy: { publishedAt: "desc" },
           select: { slug: true, title: true },
         })
       : Promise.resolve(null),
     publishedAt
       ? prisma.post.findFirst({
-          where: { status: "PUBLISHED", publishedAt: { gt: publishedAt } },
+          where: { status: "PUBLISHED", publishedAt: { gt: publishedAt }, authorId: user.id },
           orderBy: { publishedAt: "asc" },
           select: { slug: true, title: true },
         })
@@ -124,9 +131,9 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     },
     publisher: {
       "@type": "Organization",
-      name: setting?.siteTitle ?? post.author.name,
+      name: user.name,
     },
-    mainEntityOfPage: `${siteUrl}/blog/${post.slug}`,
+    mainEntityOfPage: `${siteUrl}/u/${user.username}/blog/${post.slug}`,
   };
 
   return (
@@ -135,7 +142,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         <ReadingProgress />
 
         <Link
-          href="/"
+          href={`/u/${user.username}`}
           className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -169,7 +176,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             {post.tags.map(({ tag }) => (
               <Link
                 key={tag.slug}
-                href={`/tag/${tag.slug}`}
+                href={`/u/${user.username}/tag/${tag.slug}`}
                 className="font-mono text-sm text-muted-foreground transition-colors hover:text-primary"
               >
                 #{tag.name}
@@ -193,7 +200,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
         <MarkdownRenderer content={post.content} />
 
-        <PrevNextNav prev={prev} next={next} />
+        <PrevNextNav prev={prev} next={next} basePath={`/u/${user.username}/blog`} />
 
         {setting?.commentEnabled !== false && <CommentSection postId={post.id} />}
       </article>
