@@ -59,7 +59,8 @@ export function PostCard({ post, hrefPrefix = "/blog" }: { post: PostListItem; h
               {post.tags.map(({ tag }) => (
                 <Link
                   key={tag.slug}
-                  href={`${hrefPrefix.replace(/\/blog$/, "")}/tag/${tag.slug}`}
+                  // 去掉最后一段栏目路径（/blog、/essay 等），落到站点根路径，再拼接 /tag/ 标签链接
+                  href={`${hrefPrefix.replace(/\/[^/]+$/, "")}/tag/${tag.slug}`}
                   className="font-mono text-xs text-muted-foreground transition-colors hover:text-primary"
                 >
                   #{tag.name}
