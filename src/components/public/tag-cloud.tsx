@@ -16,7 +16,13 @@ function fontSizeByCount(count: number, max: number): string {
   return "text-sm";
 }
 
-export function TagCloud({ tags }: { tags: TagCloudItem[] }) {
+export function TagCloud({
+  tags,
+  basePath = "/tag",
+}: {
+  tags: TagCloudItem[];
+  basePath?: string;
+}) {
   if (tags.length === 0) {
     return <p className="text-sm text-muted-foreground">暂无标签</p>;
   }
@@ -28,7 +34,7 @@ export function TagCloud({ tags }: { tags: TagCloudItem[] }) {
       {tags.map((tag) => (
         <Link
           key={tag.slug}
-          href={`/tag/${tag.slug}`}
+          href={`${basePath}/${tag.slug}`}
           className={cn(
             "rounded-full border border-border px-4 py-1.5 font-mono font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary",
             fontSizeByCount(tag.count, maxCount)

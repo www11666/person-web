@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { getPagination } from "@/lib/utils";
 import { PostCard } from "@/components/public/post-card";
 import { Pagination } from "@/components/public/pagination";
@@ -13,49 +14,48 @@ const PAGE_SIZE = 9;
 export async function generateMetadata({
   params,
 }: {
-  params: { slug: string };
+  params: { username: string; slug: string };
 }): Promise<Metadata> {
-  const category = await prisma.category.findUnique({ where: { slug: params.slug } });
-  if (!category) return { title: "分类不存在" };
+  const user = await getSiteUser(params.username);
+  if (!user) return { title: "标签不存在" };
+
+  const tag = await prisma.tag.findFirst({ where: { slug: params.slug, userId: user.id } });
+  if (!tag) return { title: "标签不存在" };
   return {
-    title: category.name,
-    description: category.description ?? `查看分类「${category.name}」下的文章`,
+    title: `标签：${tag.name}`,
+    description: `查看标签「${tag.name}」下的文章`,
   };
 }
 
-export default async function CategoryPage({
+export default async function TagPage({
   params,
   searchParams,
 }: {
-  params: { slug: string };
+  params: { username: string; slug: string };
   searchParams: { page?: string };
 }) {
-  const category = await prisma.category.findUnique({
-    where: { slug: params.slug },
-    include: {
-      _count: {
-        select: {
-          posts: { where: { type: "POST", status: "PUBLISHED", publishedAt: { not: null } } },
-        },
-      },
-    },
-  });
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
 
-  if (!category) notFound();
+  const tag = await prisma.tag.findFirst({ where: { slug: params.slug, userId: user.id } });
+  if (!tag) notFound();
 
   const rawPage = Number(searchParams.page);
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
-  const total = category._count.posts;
+  const where = {
+    type: "POST" as const,
+    status: "PUBLISHED" as const,
+    publishedAt: { not: null },
+    authorId: user.id,
+    tags: { some: { tagId: tag.id } },
+  };
+
+  const total = await prisma.post.count({ where });
   const pagination = getPagination(total, page, PAGE_SIZE);
 
   const posts = await prisma.post.findMany({
-    where: {
-      type: "POST",
-      status: "PUBLISHED",
-      publishedAt: { not: null },
-      categoryId: category.id,
-    },
+    where,
     orderBy: { publishedAt: "desc" },
     skip: (pagination.page - 1) * PAGE_SIZE,
     take: PAGE_SIZE,
@@ -76,19 +76,18 @@ export default async function CategoryPage({
   return (
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">{category.name}</h1>
-        {category.description && (
-          <p className="text-muted-foreground">{category.description}</p>
-        )}
+        <h1 className="text-3xl font-bold tracking-tight">
+          标签：<span className="text-primary">{tag.name}</span>
+        </h1>
         <p className="text-sm text-muted-foreground">共 {total} 篇文章</p>
       </header>
 
       {posts.length === 0 ? (
-        <EmptyState title="该分类下暂无文章" />
+        <EmptyState title="该标签下暂无文章" />
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post) => (
-            <PostCard key={post.id} post={post} />
+            <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} />
           ))}
         </div>
       )}
@@ -96,7 +95,7 @@ export default async function CategoryPage({
       <Pagination
         currentPage={pagination.page}
         totalPages={pagination.totalPages}
-        basePath={`/category/${category.slug}`}
+        basePath={`/u/${user.username}/tag/${tag.slug}`}
       />
     </div>
   );

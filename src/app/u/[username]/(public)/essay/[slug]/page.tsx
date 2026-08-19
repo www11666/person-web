@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, Eye, Clock, ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { extractHeadings } from "@/lib/markdown";
 import { formatDate, estimateReadingTime } from "@/lib/utils";
 import { MarkdownRenderer } from "@/components/public/markdown-renderer";
@@ -15,16 +16,22 @@ import { Badge } from "@/components/ui/badge";
 export const dynamic = "force-dynamic";
 
 export interface EssayPageProps {
-  params: { slug: string };
+  params: { username: string; slug: string };
 }
 
 export async function generateMetadata({
   params,
 }: EssayPageProps): Promise<Metadata> {
-  const post = await prisma.post.findUnique({
-    where: { slug: params.slug, type: "ESSAY" },
+  const user = await getSiteUser(params.username);
+  if (!user) {
+    return { title: "杂谈不存在" };
+  }
+
+  const post = await prisma.post.findFirst({
+    where: { slug: params.slug, type: "ESSAY", authorId: user.id },
     select: {
       title: true,
+      slug: true,
       excerpt: true,
       coverImage: true,
       publishedAt: true,
@@ -43,7 +50,7 @@ export async function generateMetadata({
   return {
     title: post.title,
     description: post.excerpt ?? `阅读《${post.title}》`,
-    alternates: { canonical: `${siteUrl}/essay/${params.slug}` },
+    alternates: { canonical: `${siteUrl}/u/${params.username}/essay/${post.slug}` },
     openGraph: {
       type: "article",
       title: post.title,
@@ -62,8 +69,11 @@ export async function generateMetadata({
 }
 
 export default async function EssayDetailPage({ params }: EssayPageProps) {
-  const post = await prisma.post.findUnique({
-    where: { slug: params.slug, type: "ESSAY" },
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
+  const post = await prisma.post.findFirst({
+    where: { slug: params.slug, type: "ESSAY", authorId: user.id },
     include: {
       category: true,
       author: { select: { name: true, avatar: true } },
@@ -82,14 +92,24 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
   const [prev, next] = await Promise.all([
     publishedAt
       ? prisma.post.findFirst({
-          where: { type: "ESSAY", status: "PUBLISHED", publishedAt: { lt: publishedAt } },
+          where: {
+            type: "ESSAY",
+            status: "PUBLISHED",
+            publishedAt: { lt: publishedAt },
+            authorId: user.id,
+          },
           orderBy: { publishedAt: "desc" },
           select: { slug: true, title: true },
         })
       : Promise.resolve(null),
     publishedAt
       ? prisma.post.findFirst({
-          where: { type: "ESSAY", status: "PUBLISHED", publishedAt: { gt: publishedAt } },
+          where: {
+            type: "ESSAY",
+            status: "PUBLISHED",
+            publishedAt: { gt: publishedAt },
+            authorId: user.id,
+          },
           orderBy: { publishedAt: "asc" },
           select: { slug: true, title: true },
         })
@@ -102,7 +122,7 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
         <ReadingProgress />
 
         <Link
-          href="/essay"
+          href={`/u/${user.username}/essay`}
           className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-primary"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -136,7 +156,7 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
             {post.tags.map(({ tag }) => (
               <Link
                 key={tag.slug}
-                href={`/tag/${tag.slug}`}
+                href={`/u/${user.username}/tag/${tag.slug}`}
                 className="font-mono text-sm text-muted-foreground transition-colors hover:text-primary"
               >
                 #{tag.name}
@@ -160,7 +180,7 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
 
         <MarkdownRenderer content={post.content} />
 
-        <PrevNextNav prev={prev} next={next} basePath="/essay" />
+        <PrevNextNav prev={prev} next={next} basePath={`/u/${user.username}/essay`} />
       </article>
 
       {headings.length > 0 && (

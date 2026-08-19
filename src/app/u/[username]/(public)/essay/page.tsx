@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { getSiteUser } from "@/lib/site";
 import { PostCard } from "@/components/public/post-card";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -10,9 +12,12 @@ export const metadata: Metadata = {
   description: "随笔、思考与杂记",
 };
 
-export default async function EssayPage() {
+export default async function EssayPage({ params }: { params: { username: string } }) {
+  const user = await getSiteUser(params.username);
+  if (!user) notFound();
+
   const essays = await prisma.post.findMany({
-    where: { type: "ESSAY", status: "PUBLISHED", publishedAt: { not: null } },
+    where: { type: "ESSAY", status: "PUBLISHED", publishedAt: { not: null }, authorId: user.id },
     orderBy: { publishedAt: "desc" },
     select: {
       id: true,
@@ -40,7 +45,11 @@ export default async function EssayPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {essays.map((essay) => (
-            <PostCard key={essay.id} post={essay} hrefPrefix="/essay" />
+            <PostCard
+              key={essay.id}
+              post={essay}
+              hrefPrefix={`/u/${user.username}/essay`}
+            />
           ))}
         </div>
       )}
