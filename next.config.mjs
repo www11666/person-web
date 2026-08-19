@@ -5,6 +5,21 @@ const nextConfig = {
     // 放行任意 https 域名以便 next/image 能优化外部图片（个人博客，作者自行填写）。
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },
+  async redirects() {
+    return [
+      { source: "/blog/:slug", destination: "/u/admin/blog/:slug", permanent: true },
+      { source: "/essay/:slug", destination: "/u/admin/essay/:slug", permanent: true },
+      { source: "/category/:slug", destination: "/u/admin/category/:slug", permanent: true },
+      { source: "/tag/:slug", destination: "/u/admin/tag/:slug", permanent: true },
+      { source: "/archive", destination: "/u/admin/archive", permanent: true },
+      { source: "/search", destination: "/u/admin/search", permanent: true },
+      { source: "/about", destination: "/u/admin/about", permanent: true },
+      { source: "/project", destination: "/u/admin/project", permanent: true },
+      { source: "/note", destination: "/u/admin/note", permanent: true },
+      { source: "/friend", destination: "/u/admin/friend", permanent: true },
+      { source: "/rss.xml", destination: "/u/admin/rss.xml", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;
