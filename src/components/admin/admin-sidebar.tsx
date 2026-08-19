@@ -16,10 +16,12 @@ import {
   StickyNote,
   Link2,
   MessageSquare,
+  UserCircle,
+  Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+const COMMON_ITEMS = [
   { href: "/admin/dashboard", label: "仪表盘", icon: LayoutDashboard },
   { href: "/admin/posts", label: "文章管理", icon: FileText },
   { href: "/admin/essays", label: "杂谈管理", icon: Newspaper },
@@ -29,10 +31,24 @@ const NAV_ITEMS = [
   { href: "/admin/comments", label: "评论审核", icon: MessageSquare },
   { href: "/admin/categories", label: "分类管理", icon: FolderOpen },
   { href: "/admin/tags", label: "标签管理", icon: Tags },
+  { href: "/admin/profile", label: "个人资料", icon: UserCircle },
+];
+const ADMIN_ITEMS = [
+  { href: "/admin/users", label: "用户管理", icon: Users },
   { href: "/admin/settings", label: "站点设置", icon: Settings },
 ];
 
-export function AdminSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function AdminSidebar({
+  open,
+  onClose,
+  isAdmin,
+  username,
+}: {
+  open: boolean;
+  onClose: () => void;
+  isAdmin: boolean;
+  username: string;
+}) {
   const pathname = usePathname();
 
   return (
@@ -58,7 +74,7 @@ export function AdminSidebar({ open, onClose }: { open: boolean; onClose: () => 
         </div>
 
         <nav className="flex flex-1 flex-col gap-1 p-4">
-          {NAV_ITEMS.map((item) => {
+          {[...COMMON_ITEMS, ...(isAdmin ? ADMIN_ITEMS : [])].map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <Link
@@ -79,7 +95,7 @@ export function AdminSidebar({ open, onClose }: { open: boolean; onClose: () => 
 
         <div className="flex flex-col gap-1 border-t border-border p-4">
           <Link
-            href="/"
+            href={`/u/${username}`}
             target="_blank"
             className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
           >
