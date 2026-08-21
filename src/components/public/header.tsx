@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { parseSocialLinks } from "@/lib/utils";
 import type { SiteUser } from "@/lib/site";
 import { LayoutDashboard, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
