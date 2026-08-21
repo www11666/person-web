@@ -3,14 +3,22 @@ import { ok, fail } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-/** 前台文章详情（含浏览量自增） */
+/** 前台文章详情（含浏览量自增），按 ?user=<username> 定位所属用户 */
 export async function GET(
   _request: Request,
   { params }: { params: { slug: string } }
 ) {
   try {
-    const post = await prisma.post.findUnique({
-      where: { slug: params.slug },
+    const url = new URL(_request.url);
+    const username = url.searchParams.get("user") ?? "";
+    const owner = await prisma.user.findUnique({
+      where: { username },
+      select: { id: true },
+    });
+    if (!owner) return fail("文章不存在", 404);
+
+    const post = await prisma.post.findFirst({
+      where: { slug: params.slug, authorId: owner.id },
       include: {
         category: true,
         author: { select: { id: true, name: true, avatar: true } },

@@ -158,7 +158,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             </span>
             <span className="inline-flex items-center gap-1">
               <Eye className="h-4 w-4" />
-              <ViewCounter slug={post.slug} initialViews={post.views} />
+              <ViewCounter slug={post.slug} username={user.username} initialViews={post.views} />
             </span>
             <span className="inline-flex items-center gap-1">
               <Clock className="h-4 w-4" />
