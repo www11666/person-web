@@ -26,7 +26,7 @@ function stripMarkdown(markdown: string): string {
     .trim();
 }
 
-export async function GET({ params }: { params: { username: string } }) {
+export async function GET(_request: Request, { params }: { params: { username: string } }) {
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(
     /\/$/,
     ""
