@@ -36,26 +36,32 @@ export async function PUT(
     const data = parsed.data;
     const tagIds = Array.from(new Set(data.tagIds));
 
-    // 校验分类与标签真实存在，避免无效引用触发 P2003 外键错误
+    // 归属校验提前到分类 / 标签校验之前：USER 只能改自己的文章，ADMIN 可改任意文章
+    const owned = await prisma.post.findFirst({
+      where:
+        session.user.role === "ADMIN"
+          ? { id: params.id }
+          : { id: params.id, authorId: session.user.id },
+      select: { id: true, authorId: true, publishedAt: true },
+    });
+    if (!owned) return fail("文章不存在", 404);
+
+    // 校验分类与标签真实存在，且归属文章作者，避免绑定到他人的分类 / 标签
     const [category, tags] = await Promise.all([
-      prisma.category.findUnique({ where: { id: data.categoryId }, select: { id: true } }),
-      prisma.tag.findMany({ where: { id: { in: tagIds } }, select: { id: true } }),
+      prisma.category.findFirst({
+        where: { id: data.categoryId, userId: owned.authorId },
+        select: { id: true },
+      }),
+      prisma.tag.findMany({
+        where: { id: { in: tagIds }, userId: owned.authorId },
+        select: { id: true },
+      }),
     ]);
     if (!category) return fail("所选分类不存在", 400);
     if (tags.length !== tagIds.length) return fail("所选标签不存在", 400);
 
+    // 先清空旧标签关联，再写入新标签关联；外层 P2025 兜底删除后的竞态
     const updated = await prisma.$transaction(async (tx) => {
-      // 归属校验：USER 只能改自己的文章，ADMIN 可改任意文章
-      const owned = await tx.post.findFirst({
-        where:
-          session.user.role === "ADMIN"
-            ? { id: params.id }
-            : { id: params.id, authorId: session.user.id },
-        select: { id: true, publishedAt: true },
-      });
-      if (!owned) return null;
-
-      // 先清空旧标签关联，再写入新标签关联
       await tx.postTag.deleteMany({ where: { postId: params.id } });
       return tx.post.update({
         where: { id: params.id },
@@ -82,7 +88,6 @@ export async function PUT(
       });
     });
 
-    if (!updated) return fail("文章不存在", 404);
     return ok(updated);
   } catch (error) {
     if (isUniqueConstraintError(error)) {

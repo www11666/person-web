@@ -85,10 +85,16 @@ export async function POST(request: NextRequest) {
     const data = parsed.data;
     const tagIds = Array.from(new Set(data.tagIds));
 
-    // 校验分类与标签真实存在，避免无效引用触发 P2003 外键错误
+    // 校验分类与标签真实存在，且归属当前用户，避免绑定到他人的分类 / 标签
     const [category, tags] = await Promise.all([
-      prisma.category.findUnique({ where: { id: data.categoryId }, select: { id: true } }),
-      prisma.tag.findMany({ where: { id: { in: tagIds } }, select: { id: true } }),
+      prisma.category.findFirst({
+        where: { id: data.categoryId, userId: session.user.id },
+        select: { id: true },
+      }),
+      prisma.tag.findMany({
+        where: { id: { in: tagIds }, userId: session.user.id },
+        select: { id: true },
+      }),
     ]);
     if (!category) return fail("所选分类不存在", 400);
     if (tags.length !== tagIds.length) return fail("所选标签不存在", 400);

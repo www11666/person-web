@@ -71,10 +71,19 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user }) {
+      // 登录 / 注册时写入身份标识；每次请求从数据库重读角色，保证降级 / 删除立即生效（而非等 JWT 过期）
       if (user) {
         token.id = user.id;
         token.username = user.username;
-        token.role = user.role;
+      }
+      if (token.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id },
+          select: { role: true, username: true },
+        });
+        // 用户被删除时回退 USER（安全默认）；角色以数据库为准
+        token.role = dbUser?.role ?? "USER";
+        token.username = dbUser?.username ?? token.username;
       }
       return token;
     },

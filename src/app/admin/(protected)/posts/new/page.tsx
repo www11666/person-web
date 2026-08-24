@@ -1,3 +1,6 @@
+import { notFound } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PostForm } from "@/components/admin/post-form";
 
@@ -6,12 +9,18 @@ export const metadata = {
 };
 
 export default async function NewPostPage() {
+  const session = await getServerSession(authOptions);
+  if (!session) notFound();
+
+  // 分类 / 标签下拉框归属当前用户（新文章的作者即当前用户）
   const [categories, tags] = await Promise.all([
     prisma.category.findMany({
+      where: { userId: session.user.id },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, slug: true },
     }),
     prisma.tag.findMany({
+      where: { userId: session.user.id },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, slug: true },
     }),

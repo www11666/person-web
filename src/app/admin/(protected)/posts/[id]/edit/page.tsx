@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { PostForm, type PostFormData } from "@/components/admin/post-form";
 import type { PostStatus, PostType } from "@/types";
@@ -12,22 +14,32 @@ export default async function EditPostPage({
 }: {
   params: { id: string };
 }) {
-  const [post, categories, tags] = await Promise.all([
-    prisma.post.findUnique({
-      where: { id: params.id },
-      include: { tags: { select: { tagId: true } } },
-    }),
+  const session = await getServerSession(authOptions);
+  if (!session) notFound();
+
+  // 归属校验：USER 只能编辑自己的文章，ADMIN 可编辑任意文章
+  const post = await prisma.post.findFirst({
+    where:
+      session.user.role === "ADMIN"
+        ? { id: params.id, type: "POST" }
+        : { id: params.id, authorId: session.user.id, type: "POST" },
+    include: { tags: { select: { tagId: true } } },
+  });
+  if (!post) notFound();
+
+  // 分类 / 标签下拉框按文章作者归属，保证 ADMIN 编辑他人文章时展示该作者的分类 / 标签
+  const [categories, tags] = await Promise.all([
     prisma.category.findMany({
+      where: { userId: post.authorId },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, slug: true },
     }),
     prisma.tag.findMany({
+      where: { userId: post.authorId },
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, slug: true },
     }),
   ]);
-
-  if (!post) notFound();
 
   const formPost: PostFormData = {
     id: post.id,

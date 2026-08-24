@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { FriendForm } from "@/components/admin/friend-form";
 import type { FriendListItem } from "@/types";
@@ -6,7 +8,16 @@ import type { FriendListItem } from "@/types";
 export const metadata = { title: "编辑友链" };
 
 export default async function EditFriendPage({ params }: { params: { id: string } }) {
-  const friend = await prisma.friend.findUnique({ where: { id: params.id } });
+  const session = await getServerSession(authOptions);
+  if (!session) notFound();
+
+  // 归属校验：USER 只能编辑自己的友链，ADMIN 可编辑任意友链
+  const friend = await prisma.friend.findFirst({
+    where:
+      session.user.role === "ADMIN"
+        ? { id: params.id }
+        : { id: params.id, userId: session.user.id },
+  });
   if (!friend) notFound();
 
   const formFriend: FriendListItem = {
