@@ -3,6 +3,7 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
+import { PageHeader } from "@/components/public/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,8 @@ export default async function FriendPage({ params }: { params: { username: strin
   });
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">友链</h1>
-        <p className="text-muted-foreground">我的朋友们</p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="友链" description="我的朋友们" />
 
       {friends.length === 0 ? (
         <EmptyState title="暂无友链" description="敬请期待" />
@@ -35,19 +33,19 @@ export default async function FriendPage({ params }: { params: { username: strin
               href={friend.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-4 rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+              className="group flex items-center gap-4 rounded-md border border-border p-4 transition-colors hover:border-primary/50"
             >
               <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border">
                 {friend.avatar ? (
                   <Image src={friend.avatar} alt={friend.name} fill sizes="56px" className="object-cover" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-muted text-lg font-bold text-muted-foreground">
+                  <div className="flex h-full w-full items-center justify-center bg-muted text-base font-bold text-muted-foreground">
                     {friend.name.charAt(0)}
                   </div>
                 )}
               </div>
-              <div className="flex flex-col gap-1">
-                <span className="font-medium">{friend.name}</span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="font-medium transition-colors group-hover:text-primary">{friend.name}</span>
                 {friend.description && (
                   <span className="line-clamp-2 text-sm text-muted-foreground">{friend.description}</span>
                 )}

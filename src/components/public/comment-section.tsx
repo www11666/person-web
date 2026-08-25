@@ -67,14 +67,14 @@ export function CommentSection({ postId }: { postId: string }) {
   }
 
   return (
-    <section className="mt-12">
-      <h2 className="mb-4 text-xl font-semibold tracking-tight">评论</h2>
+    <section className="mt-14">
+      <h2 className="text-2xl font-bold tracking-tight">评论</h2>
 
       <form
         onSubmit={(e) => { e.preventDefault(); submit(null); }}
-        className="mb-8 flex flex-col gap-3 rounded-xl border border-border bg-card p-5"
+        className="mb-8 mt-6 flex flex-col gap-4 border-b border-border pb-8"
       >
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="nickname">昵称</Label>
             <Input id="nickname" value={nickname} onChange={(e) => setNickname(e.target.value)} required />
@@ -90,7 +90,7 @@ export function CommentSection({ postId }: { postId: string }) {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="content">内容</Label>
-          <Textarea id="content" className="min-h-[100px]" value={content} onChange={(e) => setContent(e.target.value)} required />
+          <Textarea id="content" className="min-h-[110px]" value={content} onChange={(e) => setContent(e.target.value)} required />
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         {message && <p className="text-sm text-emerald-600 dark:text-emerald-400">{message}</p>}
@@ -104,18 +104,18 @@ export function CommentSection({ postId }: { postId: string }) {
       ) : comments.length === 0 ? (
         <p className="text-sm text-muted-foreground">暂无评论，来抢沙发吧～</p>
       ) : (
-        <ul className="flex flex-col gap-4">
+        <ul className="divide-y divide-border border-t border-border">
           {comments.map((top) => (
-            <li key={top.id} className="rounded-xl border border-border bg-card p-4">
+            <li key={top.id} className="py-5">
               <div className="mb-1 flex items-center gap-2 text-sm">
                 <span className="font-medium">{top.nickname}</span>
                 {top.website ? (
-                  <a href={top.website} target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:text-primary">网站</a>
+                  <a href={top.website} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-muted-foreground hover:text-primary">网站</a>
                 ) : null}
-                <span className="text-xs text-muted-foreground">{formatDate(top.createdAt)}</span>
+                <span className="tabular font-mono text-xs text-muted-foreground">{formatDate(top.createdAt)}</span>
               </div>
-              <div className="text-sm"><MarkdownRenderer content={top.content} /></div>
-              <button type="button" onClick={() => setReplyTo(top.id)} className="mt-2 text-xs text-muted-foreground hover:text-primary">回复</button>
+              <div className="max-w-prose text-sm"><MarkdownRenderer content={top.content} /></div>
+              <button type="button" onClick={() => setReplyTo(top.id)} className="mt-2 font-mono text-xs text-muted-foreground underline-offset-2 hover:text-primary hover:underline">回复</button>
 
               {replyTo === top.id && (
                 <div className="mt-3 flex flex-col gap-2">
@@ -128,14 +128,14 @@ export function CommentSection({ postId }: { postId: string }) {
               )}
 
               {top.replies && top.replies.length > 0 && (
-                <ul className="mt-3 flex flex-col gap-3 border-l border-border pl-4">
+                <ul className="mt-3 flex flex-col gap-3 border-l border-border pl-5">
                   {top.replies.map((reply) => (
                     <li key={reply.id}>
                       <div className="flex items-center gap-2 text-sm">
                         <span className="font-medium">{reply.nickname}</span>
-                        <span className="text-xs text-muted-foreground">{formatDate(reply.createdAt)}</span>
+                        <span className="tabular font-mono text-xs text-muted-foreground">{formatDate(reply.createdAt)}</span>
                       </div>
-                      <div className="text-sm"><MarkdownRenderer content={reply.content} /></div>
+                      <div className="max-w-prose text-sm"><MarkdownRenderer content={reply.content} /></div>
                     </li>
                   ))}
                 </ul>

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
+import { PageHeader } from "@/components/public/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
@@ -32,26 +33,29 @@ export default async function CategoryListPage({ params }: { params: { username:
   });
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">分类</h1>
-        <p className="text-muted-foreground">按分类浏览全部文章</p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="分类" description="按分类浏览全部文章" />
 
       {categories.length === 0 ? (
         <EmptyState title="暂无分类" />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-col divide-y divide-border border-y border-border">
           {categories.map((category) => (
             <Link
               key={category.slug}
               href={`/u/${user.username}/category/${category.slug}`}
-              className="flex flex-col gap-1 rounded-xl border border-border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+              className="group flex items-baseline justify-between gap-4 py-4 transition-colors"
             >
-              <span className="font-mono text-lg font-semibold">{category.name}</span>
-              <span className="text-sm text-muted-foreground">
-                {category._count.posts} 篇文章
-                {category.description ? ` · ${category.description}` : ""}
+              <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="text-lg font-semibold tracking-tight transition-colors group-hover:text-primary">
+                  {category.name}
+                </span>
+                {category.description && (
+                  <span className="truncate text-sm text-muted-foreground">{category.description}</span>
+                )}
+              </span>
+              <span className="tabular shrink-0 font-mono text-xs text-muted-foreground">
+                {category._count.posts} 篇
               </span>
             </Link>
           ))}

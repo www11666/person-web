@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
 import { formatDateShort } from "@/lib/utils";
+import { PageHeader } from "@/components/public/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
@@ -45,41 +46,37 @@ export default async function ArchivePage({ params }: { params: { username: stri
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">归档</h1>
-        <p className="text-muted-foreground">
-          共 {posts.length} 篇文章，按发布时间排序
-        </p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="归档"
+        description={`共 ${posts.length} 篇文章，按发布时间收录`}
+      />
 
       {posts.length === 0 ? (
         <EmptyState title="暂无归档文章" />
       ) : (
-        <div className="flex flex-col gap-8">
+        <div className="flex flex-col gap-10">
           {Array.from(groups.entries()).map(([month, items]) => (
             <section key={month}>
-              <h2 className="mb-4 flex items-center gap-3 text-xl font-semibold tracking-tight">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
-                  {month.slice(5, 7).replace(/^0/, "")}月
-                </span>
-                {month}
-                <span className="text-sm font-normal text-muted-foreground">
+              <div className="flex items-baseline gap-3 border-b border-border pb-2">
+                <h2 className="font-mono text-sm font-semibold uppercase tracking-[0.25em]">
+                  {month}
+                </h2>
+                <span className="tabular font-mono text-xs text-muted-foreground">
                   {items.length} 篇
                 </span>
-              </h2>
-              <ul className="relative space-y-3 border-l border-border pl-6">
+              </div>
+              <ul className="flex flex-col border-l border-border pl-5">
                 {items.map((post) => (
-                  <li key={post.slug} className="relative">
-                    <span className="absolute -left-[27px] top-2 h-2.5 w-2.5 rounded-full border-2 border-primary bg-background" />
+                  <li key={post.slug}>
                     <Link
                       href={`/u/${user.username}/blog/${post.slug}`}
-                      className="group flex items-baseline justify-between gap-4 rounded-md py-1 transition-colors hover:text-primary"
+                      className="group flex items-baseline justify-between gap-4 border-b border-border/60 py-3 transition-colors"
                     >
                       <span className="font-medium transition-colors group-hover:text-primary">
                         {post.title}
                       </span>
-                      <span className="shrink-0 text-sm text-muted-foreground">
+                      <span className="tabular shrink-0 font-mono text-xs text-muted-foreground">
                         {formatDateShort(post.publishedAt)}
                       </span>
                     </Link>

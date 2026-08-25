@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import type { SiteUser } from "@/lib/site";
 import { LayoutDashboard, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LivingSeal } from "@/components/brand/living-seal";
 import { HeaderNav } from "@/components/public/header-nav";
 import { MobileNav } from "@/components/public/mobile-nav";
 import { LogoutButton } from "@/components/public/logout-button";
@@ -24,7 +25,6 @@ const NAV_ITEMS = [
 export async function Header({ user }: { user: SiteUser }) {
   const session = await getServerSession(authOptions);
   const isLoggedIn = Boolean(session);
-  const siteTitle = user.name;
   const basePath = `/u/${user.username}`;
   const items = NAV_ITEMS.map((item) => ({
     ...item,
@@ -33,19 +33,19 @@ export async function Header({ user }: { user: SiteUser }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-        <Link href={basePath} className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary font-mono text-sm font-bold text-primary-foreground">
-            {siteTitle.charAt(0)}
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+        <Link href={basePath} className="group flex items-center gap-2.5" aria-label={user.name}>
+          <LivingSeal name={user.name} size={38} className="hidden sm:inline-block" />
+          <span className="text-lg font-bold tracking-tight transition-colors group-hover:text-primary">
+            {user.name}
           </span>
-          <span className="font-mono text-lg font-bold tracking-tight">{siteTitle}</span>
         </Link>
 
         <HeaderNav items={items} />
 
         <div className="flex items-center gap-0.5">
           {isLoggedIn && (
-            <Link href="/admin/dashboard" className="hidden sm:inline-flex">
+            <Link href="/admin/dashboard" className="hidden md:inline-flex">
               <Button variant="ghost" size="sm" aria-label="后台管理">
                 <LayoutDashboard className="h-4 w-4" />
                 后台管理
@@ -53,9 +53,9 @@ export async function Header({ user }: { user: SiteUser }) {
             </Link>
           )}
           {isLoggedIn ? (
-            <LogoutButton className="hidden sm:inline-flex" />
+            <LogoutButton className="hidden md:inline-flex" />
           ) : (
-            <Link href="/login" className="hidden sm:inline-flex">
+            <Link href="/login" className="hidden md:inline-flex">
               <Button variant="ghost" size="sm" aria-label="登录">
                 <LogIn className="h-4 w-4" />
                 登录
@@ -64,7 +64,7 @@ export async function Header({ user }: { user: SiteUser }) {
           )}
           <SearchBar username={user.username} />
           <ThemeToggle />
-          <MobileNav items={items} isLoggedIn={isLoggedIn} isAdmin={isLoggedIn} />
+          <MobileNav items={items} siteName={user.name} isLoggedIn={isLoggedIn} isAdmin={isLoggedIn} />
         </div>
       </div>
     </header>

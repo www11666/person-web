@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
+import { PageHeader } from "@/components/public/page-header";
 import { PostCard } from "@/components/public/post-card";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -34,16 +35,13 @@ export default async function EssayPage({ params }: { params: { username: string
   });
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">杂谈</h1>
-        <p className="text-muted-foreground">随笔、思考与杂记</p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="杂谈" description="随笔、思考与杂记" />
 
       {essays.length === 0 ? (
         <EmptyState title="暂无杂谈" description="敬请期待" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-col divide-y divide-border border-y border-border">
           {essays.map((essay) => (
             <PostCard
               key={essay.id}

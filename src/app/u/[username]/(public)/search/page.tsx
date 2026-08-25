@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
 import { searchQuerySchema } from "@/lib/validators";
 import { SearchForm } from "@/components/public/search-form";
+import { PageHeader } from "@/components/public/page-header";
 import { PostCard } from "@/components/public/post-card";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -34,11 +35,10 @@ export default async function SearchPage({
   const posts = keyword ? await searchPosts(keyword, user.id) : [];
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-4 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">搜索</h1>
-        <SearchForm defaultValue={searchParams.q ?? ""} username={user.username} />
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="搜索" description="检索本站文章（标题 + 正文）" />
+
+      <SearchForm defaultValue={searchParams.q ?? ""} username={user.username} />
 
       {!keyword ? (
         <EmptyState title="请输入搜索关键词" description="支持按文章标题与正文内容搜索" />
@@ -49,10 +49,11 @@ export default async function SearchPage({
         />
       ) : (
         <div className="flex flex-col gap-6">
-          <p className="text-sm text-muted-foreground">
-            找到 {posts.length} 篇与「{parsed.success ? parsed.data.q : ""}」相关的文章
+          <p className="font-mono text-xs text-muted-foreground">
+            找到 <span className="tabular text-foreground">{posts.length}</span> 篇与「
+            {parsed.success ? parsed.data.q : ""}」相关的文章
           </p>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="flex flex-col divide-y divide-border border-y border-border">
             {posts.map((post) => (
               <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} />
             ))}

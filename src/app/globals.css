@@ -5,46 +5,106 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ========== 主题变量 ========== */
+/* =========================================================
+   活印章 · 生成式身份 — 设计 token
+   =========================================================
+   中性色：RGB 三元组（配合 tailwind 的 rgb() 映射）。
+   强调色族：HSL 三元组，由 --seed-hue 派生（群青藏蓝母色系内
+   小幅波动）；Root 提供兜底默认肤色；家 site 包装 div（.site-param-skin）
+   由 provider 写入种子数字，CSS 在此按纸墨双态组装强调色族。
+   ========================================================= */
+
 :root {
-  --background: 255 255 255;
-  --foreground: 24 24 27;
-  --card: 255 255 255;
-  --card-foreground: 24 24 27;
-  --muted: 244 244 245;
-  --muted-foreground: 113 113 122;
-  --border: 228 228 231;
-  --input: 228 228 231;
-  --ring: 37 99 235;
-  --primary: 29 78 216;
-  --primary-foreground: 255 255 255;
-  --secondary: 244 244 245;
-  --secondary-foreground: 24 24 27;
-  --accent: 219 234 254;
-  --accent-foreground: 30 64 175;
-  --destructive: 239 68 68;
-  --destructive-foreground: 255 255 255;
-  --radius: 0.75rem;
+  /* —— 字族 —— */
+  --font-ui: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    "Noto Sans CJK SC", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  /* —— 纸墨双态（亮：暖白纸 + 近墨）—— */
+  --background: 246 245 241;
+  --foreground: 27 26 23;
+  --card: 250 249 246;
+  --card-foreground: 27 26 23;
+  --muted: 240 239 235;
+  --muted-foreground: 104 102 96;
+  --border: 226 224 218; /* hairline 排检线 */
+  --input: 226 224 218;
+  --secondary: 240 239 235;
+  --secondary-foreground: 27 26 23;
+  --destructive: 198 64 56;
+  --destructive-foreground: 250 249 246;
+
+  /* —— 母色系（群青藏蓝）兜底种子参数 —— */
+  --seed-hue: 228;
+  --seed-sat: 72%;
+  --seed-light: 50%;
+  --seed-sat-dark: 84%;
+  --seed-light-dark: 70%;
+
+  /* —— 强调色族（HSL 三元组，由种子派生）—— */
+  --primary: var(--seed-hue) var(--seed-sat) var(--seed-light);
+  --primary-foreground: 250 249 246;
+  --ring: var(--seed-hue) var(--seed-sat) calc(var(--seed-light) + 8%);
+  --accent: var(--seed-hue) 66% calc(var(--seed-light) + 41%);
+  --accent-foreground: 21 30 96;
+  --accent-soft: var(--seed-hue) 48% calc(var(--seed-light) + 14%);
+
+  /* —— 形状 —— */
+  --radius: 0.5rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+
+  /* —— 动效 —— */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+  --dur-base: 300ms;
+  --dur-slow: 600ms;
 }
 
 .dark {
-  --background: 9 9 11;
-  --foreground: 250 250 250;
-  --card: 16 16 18;
-  --card-foreground: 250 250 250;
-  --muted: 28 28 31;
-  --muted-foreground: 161 161 170;
-  --border: 39 39 42;
-  --input: 39 39 42;
-  --ring: 96 165 250;
-  --primary: 59 130 246;
-  --primary-foreground: 255 255 255;
-  --secondary: 28 28 31;
-  --secondary-foreground: 250 250 250;
-  --accent: 30 58 138;
-  --accent-foreground: 147 197 253;
-  --destructive: 239 68 68;
-  --destructive-foreground: 255 255 255;
+  /* —— 纸墨双态（暗：深墨 + 暖白）—— */
+  --background: 16 16 20;
+  --foreground: 239 238 244;
+  --card: 22 22 27;
+  --card-foreground: 239 238 244;
+  --muted: 28 28 34;
+  --muted-foreground: 156 155 163;
+  --border: 44 44 51;
+  --input: 44 44 51;
+  --secondary: 28 28 34;
+  --secondary-foreground: 239 238 244;
+  --destructive: 213 88 88;
+  --destructive-foreground: 16 16 20;
+
+  --primary: var(--seed-hue) var(--seed-sat-dark) var(--seed-light-dark);
+  --primary-foreground: 16 16 20;
+  --ring: var(--seed-hue) 76% calc(var(--seed-light-dark) + 6%);
+  --accent: var(--seed-hue) 58% calc(var(--seed-light-dark) - 34%);
+  --accent-foreground: 214 226 255;
+  --accent-soft: var(--seed-hue) 48% calc(var(--seed-light-dark) - 21%);
+}
+
+/* 种子派生作用域：家 site 包装 div，provider 写入 --seed-hue 等数字。
+   这里按纸墨双态组装强调色族。无 provider 的页面走 :root 兜底。 */
+.site-param-skin {
+  --primary: var(--seed-hue) var(--seed-sat) var(--seed-light);
+  --primary-foreground: 250 249 246;
+  --ring: var(--seed-hue) var(--seed-sat) calc(var(--seed-light) + 8%);
+  --accent: var(--seed-hue) 66% calc(var(--seed-light) + 41%);
+  --accent-foreground: 21 30 96;
+  --accent-soft: var(--seed-hue) 48% calc(var(--seed-light) + 14%);
+}
+
+.dark .site-param-skin {
+  --primary: var(--seed-hue) var(--seed-sat-dark) var(--seed-light-dark);
+  --primary-foreground: 16 16 20;
+  --ring: var(--seed-hue) 76% calc(var(--seed-light-dark) + 6%);
+  --accent: var(--seed-hue) 58% calc(var(--seed-light-dark) - 34%);
+  --accent-foreground: 214 226 255;
+  --accent-soft: var(--seed-hue) 48% calc(var(--seed-light-dark) - 21%);
 }
 
 @layer base {
@@ -59,17 +119,64 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: var(--font-ui);
     font-feature-settings: "rlig" 1, "calt" 1;
+    text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    @apply bg-primary/20;
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+
+  a {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
-/* ========== Markdown 排版（prose）========== */
+@layer components {
+  /* —— 触觉按压 —— */
+  .press {
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .press:active {
+    transform: scale(0.98);
+  }
+
+  /* —— 强调下划线链接（由 0 生长到 100%）—— */
+  .underline-accent {
+    background-image: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+    background-size: 0 1.5px;
+    background-position: 100% 100%;
+    background-repeat: no-repeat;
+    transition: background-size var(--dur-base) var(--ease-out);
+  }
+  .underline-accent.active,
+  .underline-accent:hover,
+  .group:hover .underline-accent {
+    background-size: 100% 1.5px;
+  }
+
+  /* —— 等宽数字 —— */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* —— 排检线（hairline 分隔）—— */
+  .rule-t {
+    border-top: 1px solid hsl(var(--border));
+  }
+  .rule-b {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+}
+
+/* =========================================================
+   Markdown 排版（prose）— 阅读优先
+   ========================================================= */
 .prose-custom {
   @apply prose prose-zinc max-w-none dark:prose-invert;
+  color: hsl(var(--foreground));
 }
 
 .prose-custom h1,
@@ -77,37 +184,90 @@
 .prose-custom h3,
 .prose-custom h4 {
   @apply scroll-mt-24 font-semibold tracking-tight;
+  color: hsl(var(--foreground));
 }
 
 .prose-custom h2 {
-  @apply mt-10 border-b border-border pb-2;
+  @apply mt-12 pb-3 text-2xl;
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.prose-custom h3 {
+  @apply mt-8 text-xl;
+}
+
+.prose-custom p,
+.prose-custom ul,
+.prose-custom ol {
+  color: hsl(var(--foreground) / 0.92);
+  line-height: 1.85;
+}
+
+.prose-custom a {
+  color: hsl(var(--primary));
+  text-decoration: none;
+  background-image: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+  background-size: 0 1.5px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size var(--dur-base) var(--ease-out);
+}
+.prose-custom a:hover {
+  background-size: 100% 1.5px;
 }
 
 .prose-custom pre {
-  @apply my-5 overflow-x-auto rounded-lg border border-border bg-muted p-4 text-sm;
+  @apply my-6 overflow-x-auto rounded-md p-4 text-[13.5px] leading-relaxed;
+  background: hsl(var(--muted));
+  border: 1px solid hsl(var(--border));
 }
 
-.prose-custom code {
-  @apply rounded bg-muted px-1.5 py-0.5 text-[0.85em] text-foreground;
+.prose-custom :where(code):not(:where(pre code, [class*="language"])) {
+  font-weight: 500;
+  border-radius: 0.375rem;
+  background: hsl(var(--accent-soft));
+  color: hsl(var(--accent-foreground));
+  padding: 0.1em 0.35em;
+  font-size: 0.85em;
 }
 
 .prose-custom pre code {
-  @apply bg-transparent p-0;
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  color: inherit;
+  font-weight: 400;
+}
+
+.prose-custom blockquote {
+  @apply my-6 border-l-2 pl-4;
+  border-color: hsl(var(--primary) / 0.5);
+  color: hsl(var(--muted-foreground));
 }
 
 .prose-custom table {
   @apply block overflow-x-auto;
 }
 
-.prose-custom a {
-  @apply font-normal no-underline hover:underline;
+.prose-custom :where(h1, h2, h3, h4, h5, h6, p, ul, ol, pre, blockquote) {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: 46rem;
 }
 
-/* ========== 代码高亮（深色：GitHub Dark 调色板）========== */
+.prose-custom table {
+  margin-left: auto;
+  margin-right: auto;
+  max-width: calc(46rem - 2.2rem);
+}
+
+/* =========================================================
+   代码高亮（深色：GitHub Dark 调色板，纸墨对齐）
+   ========================================================= */
 .dark {
-  --hljs-bg: #0d1117;
-  --hljs-fg: #c9d1d9;
-  --hljs-comment: #8b949e;
+  --hljs-bg: #17181c;
+  --hljs-fg: #e6e6ec;
+  --hljs-comment: #8b8e9a;
   --hljs-keyword: #ff7b72;
   --hljs-string: #a5d6ff;
   --hljs-number: #79c0ff;
@@ -187,11 +347,13 @@
   font-style: italic;
 }
 
-/* ========== 入场动效 ========== */
+/* =========================================================
+   动效
+   ========================================================= */
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -199,20 +361,70 @@
   }
 }
 
-/* ========== 滚动条 ========== */
+/* 印章盖章 */
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.18) rotate(-6deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(0.98) rotate(1deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
+/* 印章经纬微动（idle 呼吸） */
+@keyframes seal-breathe {
+  0%,
+  100% {
+    opacity: 0.82;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* 滚动入场（view timeline 原生，渐进增强：不支持则保持可见） */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-on-scroll {
+    animation: fade-up var(--dur-base) var(--ease-out) both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 30%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* =========================================================
+   滚动条
+   ========================================================= */
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-muted-foreground/30;
+  @apply rounded-full;
+  background: hsl(var(--muted-foreground) / 0.35);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-muted-foreground/50;
+  background: hsl(var(--muted-foreground) / 0.55);
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-transparent;
+  background: transparent;
 }

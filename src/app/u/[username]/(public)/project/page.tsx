@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
 import { parseStringArray } from "@/lib/utils";
+import { PageHeader } from "@/components/public/page-header";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -21,11 +22,8 @@ export default async function ProjectPage({ params }: { params: { username: stri
   });
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">项目</h1>
-        <p className="text-muted-foreground">一些我做过的、正在做的项目</p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="项目" description="一些我做过的、正在做的项目" />
 
       {projects.length === 0 ? (
         <EmptyState title="暂无项目" description="管理员可在后台添加项目" />
@@ -36,7 +34,7 @@ export default async function ProjectPage({ params }: { params: { username: stri
             return (
               <article
                 key={project.id}
-                className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-md"
+                className="group flex flex-col overflow-hidden rounded-md border border-border transition-colors hover:border-primary/50"
               >
                 <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
                   {project.coverImage ? (
@@ -54,24 +52,30 @@ export default async function ProjectPage({ params }: { params: { username: stri
                   )}
                 </div>
                 <div className="flex flex-1 flex-col gap-3 p-5">
-                  <h2 className="font-mono text-lg font-semibold tracking-tight">{project.title}</h2>
-                  <p className="line-clamp-3 flex-1 text-sm text-muted-foreground">{project.description}</p>
+                  <h2 className="text-lg font-semibold tracking-tight transition-colors group-hover:text-primary">
+                    {project.title}
+                  </h2>
+                  <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+                    {project.description}
+                  </p>
                   {tags.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {tags.map((tag) => (
-                        <Badge key={tag} variant="secondary" className="px-2 py-0.5">{tag}</Badge>
+                        <Badge key={tag} variant="secondary" className="px-2 py-0.5 text-[11px]">
+                          {tag}
+                        </Badge>
                       ))}
                     </div>
                   )}
-                  <div className="flex gap-2">
+                  <div className="flex gap-4 pt-1">
                     {project.link && (
                       <a
                         href={project.link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-md border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+                        className="font-mono text-sm text-primary underline-offset-4 hover:underline"
                       >
-                        访问项目
+                        访问项目 →
                       </a>
                     )}
                     {project.repo && (
@@ -79,7 +83,7 @@ export default async function ProjectPage({ params }: { params: { username: stri
                         href={project.repo}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-md border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground"
+                        className="font-mono text-sm text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
                       >
                         GitHub
                       </a>

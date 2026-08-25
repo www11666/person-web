@@ -29,28 +29,34 @@ export default async function DirectoryPage() {
         <p className="mt-2 text-muted-foreground">选择一位博主进入他的站点</p>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="flex flex-col divide-y divide-border border-y border-border">
         {users.map((user) => (
           <Link
             key={user.id}
             href={`/u/${user.username}`}
-            className="group flex flex-col items-center gap-3 rounded-xl border border-border bg-card p-6 text-center shadow-sm transition-shadow hover:shadow-md"
+            className="group flex items-center gap-4 py-5 transition-colors sm:gap-5"
           >
-            <div className="relative h-16 w-16 overflow-hidden rounded-full bg-muted">
+            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border">
               {user.avatar ? (
-                <Image src={user.avatar} alt={user.name} fill className="object-cover" />
+                <Image src={user.avatar} alt={user.name} fill sizes="56px" className="object-cover" />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-2xl font-bold text-muted-foreground/40">
+                <div className="flex h-full w-full items-center justify-center bg-muted text-lg font-bold text-muted-foreground/50">
                   {user.name.charAt(0)}
                 </div>
               )}
             </div>
-            <div>
-              <div className="font-mono text-lg font-semibold group-hover:text-primary">{user.name}</div>
-              <div className="mt-1 text-sm text-muted-foreground">
-                @{user.username} · {user._count.posts} 篇文章
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline gap-3">
+                <span className="text-lg font-semibold tracking-tight transition-colors group-hover:text-primary">
+                  {user.name}
+                </span>
+                <span className="tabular font-mono text-xs text-muted-foreground">
+                  @{user.username} · {user._count.posts} 篇文章
+                </span>
               </div>
-              {user.bio && <p className="mt-2 text-sm text-muted-foreground line-clamp-2">{user.bio}</p>}
+              {user.bio && (
+                <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{user.bio}</p>
+              )}
             </div>
           </Link>
         ))}

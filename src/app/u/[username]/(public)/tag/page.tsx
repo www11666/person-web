@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
 import { TagCloud } from "@/components/public/tag-cloud";
+import { PageHeader } from "@/components/public/page-header";
 
 export const dynamic = "force-dynamic";
 
@@ -38,11 +39,8 @@ export default async function TagCloudPage({ params }: { params: { username: str
   }));
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">标签云</h1>
-        <p className="text-muted-foreground">按标签浏览全部文章</p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader title="标签" description="按标签浏览全部文章" />
       <TagCloud tags={tagItems} basePath={`/u/${user.username}/tag`} />
     </div>
   );

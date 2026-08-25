@@ -1,7 +1,25 @@
 import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
+import { fnv1a } from "@/lib/seed";
+import { SeedProvider } from "@/components/brand/seed-context";
+import { SiteSkin } from "@/components/brand/site-skin";
 import { Header } from "@/components/public/header";
 import { Footer } from "@/components/public/footer";
+
+/** 内容种子 = 用户名 + 最近一篇已发布内容的发布时间（ISO）。内容更新即换印。 */
+async function computeBaseSeed(userId: string): Promise<number> {
+  const latest = await prisma.post.findFirst({
+    where: {
+      authorId: userId,
+      status: "PUBLISHED",
+      publishedAt: { not: null },
+    },
+    orderBy: { publishedAt: "desc" },
+    select: { publishedAt: true },
+  });
+  return fnv1a(`${latest?.publishedAt?.toISOString() ?? ""}`);
+}
 
 export default async function SiteLayout({
   children,
@@ -13,11 +31,17 @@ export default async function SiteLayout({
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
+  const baseSeed = await computeBaseSeed(user.id);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <Header user={user} />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">{children}</main>
-      <Footer user={user} />
-    </div>
+    <SeedProvider baseSeed={baseSeed}>
+      <SiteSkin>
+        <div className="flex min-h-screen flex-col">
+          <Header user={user} />
+          <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">{children}</main>
+          <Footer user={user} />
+        </div>
+      </SiteSkin>
+    </SeedProvider>
   );
 }

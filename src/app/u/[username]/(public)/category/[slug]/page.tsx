@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
 import { getPagination } from "@/lib/utils";
 import { PostCard } from "@/components/public/post-card";
+import { PageHeader } from "@/components/public/page-header";
 import { Pagination } from "@/components/public/pagination";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -84,19 +85,20 @@ export default async function CategoryPage({
   });
 
   return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-2 py-4">
-        <h1 className="text-3xl font-bold tracking-tight">{category.name}</h1>
-        {category.description && (
-          <p className="text-muted-foreground">{category.description}</p>
-        )}
-        <p className="text-sm text-muted-foreground">共 {total} 篇文章</p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title={category.name}
+        description={category.description ?? "按分类浏览全部文章"}
+      />
+
+      <p className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
+        共 <span className="tabular text-foreground">{total}</span> 篇文章
+      </p>
 
       {posts.length === 0 ? (
         <EmptyState title="该分类下暂无文章" />
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-col divide-y divide-border border-y border-border">
           {posts.map((post) => (
             <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} />
           ))}

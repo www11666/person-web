@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Eye, Clock, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
 import { extractHeadings } from "@/lib/markdown";
@@ -129,44 +129,43 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
           返回杂谈
         </Link>
 
-        <header className="mb-8 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center gap-2 font-mono text-sm text-muted-foreground">
-            <Badge variant="secondary">{post.category.name}</Badge>
-            <span className="inline-flex items-center gap-1">
-              <CalendarDays className="h-4 w-4" />
-              {formatDate(post.publishedAt)}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Eye className="h-4 w-4" />
-              {post.views}
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-4 w-4" />
-              约 {readingTime} 分钟
-            </span>
+        <header className="mb-10 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px] text-muted-foreground">
+            <Badge variant="secondary" className="px-2 py-0.5 text-[11px]">
+              {post.category.name}
+            </Badge>
+            <span className="tabular">{formatDate(post.publishedAt)}</span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular">约 {readingTime} 分钟</span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular">{post.views} 次浏览</span>
           </div>
 
-          <h1 className="font-mono text-3xl font-bold tracking-tight sm:text-4xl">{post.title}</h1>
+          <h1 className="text-[2rem] font-bold leading-tight tracking-tight sm:text-[2.75rem] sm:leading-[1.15]">
+            {post.title}
+          </h1>
 
           {post.excerpt && (
-            <p className="text-lg leading-relaxed text-muted-foreground">{post.excerpt}</p>
+            <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">{post.excerpt}</p>
           )}
 
-          <div className="flex flex-wrap gap-2">
-            {post.tags.map(({ tag }) => (
-              <Link
-                key={tag.slug}
-                href={`/u/${user.username}/tag/${tag.slug}`}
-                className="font-mono text-sm text-muted-foreground transition-colors hover:text-primary"
-              >
-                #{tag.name}
-              </Link>
-            ))}
-          </div>
+          {post.tags.length > 0 && (
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {post.tags.map(({ tag }) => (
+                <Link
+                  key={tag.slug}
+                  href={`/u/${user.username}/tag/${tag.slug}`}
+                  className="font-mono text-[13px] text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline"
+                >
+                  #{tag.name}
+                </Link>
+              ))}
+            </div>
+          )}
         </header>
 
         {post.coverImage && (
-          <div className="relative mb-8 aspect-[16/9] w-full overflow-hidden rounded-xl border border-border">
+          <div className="relative mb-10 aspect-[16/9] w-full overflow-hidden rounded-md border border-border">
             <Image
               src={post.coverImage}
               alt={post.title}

@@ -24,6 +24,7 @@ function buildHref(
   return query ? `${basePath}?${query}` : basePath;
 }
 
+/** 目录索引式分页：数字为排检编号，active 项带强调下划线；无盒子。 */
 export function Pagination({ currentPage, totalPages, basePath, extraParams }: PaginationProps) {
   if (totalPages <= 1) return null;
 
@@ -41,12 +42,16 @@ export function Pagination({ currentPage, totalPages, basePath, extraParams }: P
   });
 
   return (
-    <nav className="flex items-center justify-center gap-1 py-8" aria-label="分页">
+    <nav
+      className="flex items-center justify-center gap-0.5 border-t border-border py-8 font-mono text-sm"
+      aria-label="分页"
+    >
       <Link
         href={buildHref(basePath, currentPage - 1, extraParams)}
         aria-disabled={!currentPage || currentPage <= 1}
+        aria-label="上一页"
         className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-md border border-border text-sm transition-colors hover:bg-accent",
+          "press flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-primary",
           currentPage <= 1 && "pointer-events-none opacity-40"
         )}
       >
@@ -55,7 +60,7 @@ export function Pagination({ currentPage, totalPages, basePath, extraParams }: P
 
       {items.map((item, index) =>
         item === "ellipsis" ? (
-          <span key={`ellipsis-${index}`} className="px-1 text-muted-foreground">
+          <span key={`ellipsis-${index}`} className="px-1.5 text-muted-foreground">
             …
           </span>
         ) : (
@@ -64,13 +69,17 @@ export function Pagination({ currentPage, totalPages, basePath, extraParams }: P
             href={buildHref(basePath, item, extraParams)}
             aria-current={item === currentPage ? "page" : undefined}
             className={cn(
-              "flex h-9 w-9 items-center justify-center rounded-md border font-mono text-sm transition-colors",
-              item === currentPage
-                ? "border-primary bg-primary font-medium text-primary-foreground"
-                : "border-border hover:bg-accent"
+              "relative flex h-8 min-w-8 items-center justify-center px-1.5 transition-colors hover:text-primary",
+              item === currentPage ? "font-semibold text-primary" : "text-foreground"
             )}
           >
             {item}
+            {item === currentPage && (
+              <span
+                aria-hidden="true"
+                className="absolute inset-x-1 bottom-0.5 h-[2px] rounded-full bg-primary"
+              />
+            )}
           </Link>
         )
       )}
@@ -78,8 +87,9 @@ export function Pagination({ currentPage, totalPages, basePath, extraParams }: P
       <Link
         href={buildHref(basePath, currentPage + 1, extraParams)}
         aria-disabled={currentPage >= totalPages}
+        aria-label="下一页"
         className={cn(
-          "flex h-9 w-9 items-center justify-center rounded-md border border-border text-sm transition-colors hover:bg-accent",
+          "press flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-primary",
           currentPage >= totalPages && "pointer-events-none opacity-40"
         )}
       >

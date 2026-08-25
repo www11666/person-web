@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Card } from "@/components/ui/card";
 
 export interface PrevNextPost {
   slug: string;
   title: string;
 }
 
+/** 上一篇 / 下一篇：编辑式文本行（hairline 分隔），无盒子。 */
 export function PrevNextNav({
   prev,
   next,
@@ -17,37 +16,40 @@ export function PrevNextNav({
   basePath?: string;
 }) {
   return (
-    <div className="mt-12 grid gap-4 sm:grid-cols-2">
+    <nav
+      aria-label="上一篇 / 下一篇"
+      className="mt-14 grid border-t border-border sm:grid-cols-2 sm:divide-x sm:divide-border"
+    >
       {prev ? (
-        <Link href={`${basePath}/${prev.slug}`}>
-          <Card className="group h-full p-5 transition-shadow hover:shadow-md">
-            <p className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
-              <ArrowLeft className="h-3.5 w-3.5" />
-              上一篇
-            </p>
-            <p className="line-clamp-2 font-medium transition-colors group-hover:text-primary">
-              {prev.title}
-            </p>
-          </Card>
+        <Link
+          href={`${basePath}/${prev.slug}`}
+          className="group py-7 pr-6 transition-colors"
+        >
+          <p className="font-mono text-xs text-muted-foreground transition-colors group-hover:text-primary">
+            ‹ 上一篇
+          </p>
+          <p className="mt-2 line-clamp-2 text-base font-medium leading-snug transition-colors group-hover:text-primary">
+            {prev.title}
+          </p>
         </Link>
       ) : (
         <div />
       )}
       {next ? (
-        <Link href={`${basePath}/${next.slug}`}>
-          <Card className="group h-full p-5 text-right transition-shadow hover:shadow-md">
-            <p className="mb-2 flex items-center justify-end gap-1 text-xs text-muted-foreground">
-              下一篇
-              <ArrowRight className="h-3.5 w-3.5" />
-            </p>
-            <p className="line-clamp-2 font-medium transition-colors group-hover:text-primary">
-              {next.title}
-            </p>
-          </Card>
+        <Link
+          href={`${basePath}/${next.slug}`}
+          className="group py-7 pl-6 text-right transition-colors sm:border-l sm:border-border"
+        >
+          <p className="font-mono text-xs text-muted-foreground transition-colors group-hover:text-primary">
+            下一篇 ›
+          </p>
+          <p className="mt-2 line-clamp-2 text-base font-medium leading-snug transition-colors group-hover:text-primary">
+            {next.title}
+          </p>
         </Link>
       ) : (
         <div />
       )}
-    </div>
+    </nav>
   );
 }

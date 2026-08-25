@@ -7,13 +7,13 @@ export interface TagCloudItem {
   count: number;
 }
 
-/** 根据文章数量缩放标签字号，形成标签云效果 */
+/** 按文章数量缩放字号，形成标签云；目录索引式内联条目。 */
 function fontSizeByCount(count: number, max: number): string {
   const ratio = max > 1 ? count / max : 0.5;
-  if (ratio > 0.8) return "text-xl";
-  if (ratio > 0.55) return "text-lg";
-  if (ratio > 0.3) return "text-base";
-  return "text-sm";
+  if (ratio > 0.8) return "text-lg";
+  if (ratio > 0.55) return "text-base";
+  if (ratio > 0.3) return "text-sm";
+  return "text-[13px]";
 }
 
 export function TagCloud({
@@ -30,18 +30,21 @@ export function TagCloud({
   const maxCount = Math.max(...tags.map((tag) => tag.count), 1);
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-border py-6">
       {tags.map((tag) => (
         <Link
           key={tag.slug}
           href={`${basePath}/${tag.slug}`}
           className={cn(
-            "rounded-full border border-border px-4 py-1.5 font-mono font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary",
+            "group font-mono text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline",
             fontSizeByCount(tag.count, maxCount)
           )}
         >
+          <span className="font-semibold text-foreground transition-colors group-hover:text-primary">
+            #
+          </span>
           {tag.name}
-          <span className="ml-1.5 text-xs text-muted-foreground/70">{tag.count}</span>
+          <span className="tabular ml-0.5 text-xs text-muted-foreground/70">·{tag.count}</span>
         </Link>
       ))}
     </div>
