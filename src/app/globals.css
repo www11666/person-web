@@ -388,6 +388,43 @@
   }
 }
 
+/* 种子淡墨壁纸淡入 */
+@keyframes ink-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ink-wallpaper {
+  animation: ink-fade 1.2s var(--ease-out) both;
+}
+
+/* 状态栏「在线」脉冲点 */
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 hsl(var(--primary) / 0.35);
+  }
+  50% {
+    opacity: 0.82;
+    box-shadow: 0 0 0 5px hsl(var(--primary) / 0);
+  }
+}
+
+/* 播放器等响条 */
+@keyframes eq-bar {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
 /* 滚动入场（view timeline 原生，渐进增强：不支持则保持可见） */
 @media (prefers-reduced-motion: no-preference) {
   .reveal-on-scroll {
