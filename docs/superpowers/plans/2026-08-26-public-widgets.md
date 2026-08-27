@@ -1353,6 +1353,8 @@ export function MusicPlayer() {
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  /** 当前曲目索引的可变副本：ended 回调在 effect 闭包里需要取「真·当前值」，setState 闭包取到的是首帧值。 */
+  const currentRef = useRef(current);
 
   const track = musicPlaylist[current] ?? null;
 
@@ -1361,6 +1363,7 @@ export function MusicPlayer() {
       const audio = audioRef.current;
       const nextTrack = musicPlaylist[index];
       if (!audio || !nextTrack) return;
+      currentRef.current = index;
       setCurrent(index);
       setFailed(false);
       audio.src = nextTrack.src;
@@ -1382,7 +1385,9 @@ export function MusicPlayer() {
       setFailed(false);
     };
     const onEnded = () => {
-      if (musicPlaylist.length > 0) playIndex((current + 1) % musicPlaylist.length);
+      if (musicPlaylist.length > 0) {
+        playIndex((currentRef.current + 1) % musicPlaylist.length);
+      }
     };
     const onError = () => setFailed(true);
     const onPause = () => setPlaying(false);
