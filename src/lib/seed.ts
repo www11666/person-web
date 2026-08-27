@@ -56,3 +56,49 @@ export function sealGeometry(seed: number): SealGeometry {
     charSize: 26 + ((seed >>> 19) % 4) * 2,
   };
 }
+
+/** 可复现 PRNG（mulberry32）：同一 seed 永远产生同一序列；用于派生一切「活」的随机。 */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface WallpaperParams {
+  /** 墨点数量 */
+  particles: number;
+  /** 经纬铺线条数 */
+  weaveLines: number;
+  /** 壁纸漂移周期（秒），仅作慢速 idle 参考 */
+  drift: number;
+}
+
+export function wallpaperParams(seed: number): WallpaperParams {
+  const rand = mulberry32(seed ^ 0x51ab);
+  return {
+    particles: 14 + Math.floor(rand() * 16), // 14–29
+    weaveLines: 3 + Math.floor(rand() * 4), // 3–6
+    drift: 70 + Math.floor(rand() * 50), // 70–119s
+  };
+}
+
+/** 照片墙确定性重排：返回 [0..count) 的一个排列。 */
+export function photoOrder(seed: number, count: number): number[] {
+  const rand = mulberry32(seed ^ 0x9e3779b9);
+  const idx = Array.from({ length: count }, (_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  return idx;
+}
+
+/** 播放器初始高亮曲目索引（0..count-1）。 */
+export function playlistIndex(seed: number, count: number): number {
+  return count > 0 ? Math.floor(mulberry32(seed ^ 0x85ebca6b)() * count) : 0;
+}
