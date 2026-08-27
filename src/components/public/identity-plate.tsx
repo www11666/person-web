@@ -13,7 +13,7 @@ const SOCIAL_ICONS = {
   website: Globe,
 } as const;
 
-export function statRows(stats: SitePlateStats) {
+function statRows(stats: SitePlateStats) {
   const years = stats.createdAt
     ? Math.max(1, new Date().getFullYear() - new Date(stats.createdAt).getFullYear())
     : 0;

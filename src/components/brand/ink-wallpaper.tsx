@@ -87,7 +87,12 @@ export function InkWallpaper() {
 
     if (reduce) {
       draw(0);
-      return;
+      // reduced-motion 下仍需监听 resize 重绘单帧
+      const onResize = () => { resize(); };
+      window.addEventListener("resize", onResize);
+      return () => {
+        window.removeEventListener("resize", onResize);
+      };
     }
 
     let last = performance.now();

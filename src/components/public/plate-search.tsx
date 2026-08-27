@@ -25,6 +25,7 @@ export function PlateSearch({ basePath }: { basePath: string }) {
           value={q}
           onChange={(event) => setQ(event.target.value)}
           placeholder="搜索文章、杂谈…"
+          aria-label="搜索文章"
           className="h-10 w-full rounded-md border border-border bg-background pl-9 pr-3 text-sm outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         />
       </div>

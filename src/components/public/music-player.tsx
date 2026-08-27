@@ -75,6 +75,8 @@ export function MusicPlayer() {
     audio.addEventListener("play", onPlay);
     return () => {
       audio.pause();
+      audio.removeAttribute("src");
+      audio.load(); // 立即释放网络连接
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadedmetadata", onMetadata);
       audio.removeEventListener("ended", onEnded);
