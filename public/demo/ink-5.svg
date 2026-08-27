@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" role="img" aria-label="雨后的窗">
+  <rect width="600" height="800" fill="#f6f5f1"/>
+  <g transform="rotate(-2 300 400)">
+    <rect x="120" y="60" width="360" height="480" rx="4" fill="#faf9f6" stroke="#1b1a17" stroke-width="2" stroke-opacity="0.4"/>
+    <rect x="140" y="80" width="150" height="210" fill="#dde4ff" opacity="0.8"/>
+    <rect x="310" y="80" width="150" height="210" fill="#c9d4f6" opacity="0.9"/>
+    <rect x="140" y="310" width="150" height="210" fill="#c9d4f6" opacity="0.85"/>
+    <rect x="310" y="310" width="150" height="210" fill="#dde4ff" opacity="0.8"/>
+    <path d="M140 300 h150 M310 300 h150 M295 80 v440 M460 80 v440" stroke="#1b1a17" stroke-width="2" stroke-opacity="0.35"/>
+  </g>
+  <path d="M80 560 L140 600 L200 560 L260 600 L320 560 L380 600 L440 560 L500 600 L560 560" stroke="#1b1a17" stroke-width="2" opacity="0.25"/>
+  <rect width="600" height="800" filter="url(#grain)" opacity="0.4"/>
+  <defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/></filter></defs>
+</svg>

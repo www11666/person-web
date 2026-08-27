@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="山脊线">
+  <rect width="800" height="450" fill="#f6f5f1"/>
+  <path d="M0 300 L160 120 L300 260 L420 90 L560 300 L680 200 L800 260 V450 H0 Z" fill="#1b1a17" opacity="0.12"/>
+  <path d="M0 330 L140 190 L270 300 L470 140 L600 320 L800 240 V450 H0 Z" fill="#1b1a17" opacity="0.18"/>
+  <circle cx="560" cy="180" r="34" fill="#2d4add" opacity="0.45"/>
+  <rect width="800" height="450" filter="url(#grain)" opacity="0.4"/>
+  <defs><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch"/></filter></defs>
+</svg>
