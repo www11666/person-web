@@ -27,6 +27,7 @@ model User {
   projects    Project[]
   notes       Note[]
   friends     Friend[]
+  tracks      Track[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -166,4 +167,23 @@ model Comment {
 
   @@index([postId])
   @@index([parentId])
+}
+
+model Track {
+  id         String   @id @default(cuid())
+  title      String
+  artist     String
+  album      String?
+  cover      String?
+  src        String
+  sourceType String   @default("url")
+  duration   Float?
+  sortOrder  Int      @default(0)
+  userId     String
+  owner      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@index([sortOrder])
 }
