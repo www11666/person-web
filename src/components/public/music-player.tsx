@@ -2,10 +2,17 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Music, Pause, Play, SkipBack, SkipForward } from "lucide-react";
-import { useSeed } from "@/components/brand/seed-context";
-import { playlistIndex } from "@/lib/seed";
-import { musicPlaylist } from "@/config/site-widgets";
 import { cn } from "@/lib/utils";
+
+interface Track {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string | null;
+  cover?: string | null;
+  src: string;
+  duration?: number | null;
+}
 
 function fmtTime(s: number): string {
   if (!Number.isFinite(s) || s < 0) return "0:00";
@@ -20,23 +27,36 @@ function fmtTime(s: number): string {
  * 加载失败优雅降级为「音频不可用」，绝不死链崩溃。
  */
 export function MusicPlayer() {
-  const { seed } = useSeed();
   const [open, setOpen] = useState(false);
-  const [current, setCurrent] = useState(() => playlistIndex(seed, musicPlaylist.length));
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  /** 当前曲目索引的可变副本：ended 回调在 effect 闭包里需要取「真·当前值」，setState 闭包取到的是首帧值。 */
   const currentRef = useRef(current);
 
-  const track = musicPlaylist[current] ?? null;
+  // 加载曲目列表
+  useEffect(() => {
+    fetch("/api/tracks")
+      .then((r) => r.json())
+      .then((res: { success: boolean; data: Track[] | null }) => {
+        if (res.success && res.data && res.data.length > 0) {
+          setTracks(res.data);
+        }
+      })
+      .catch(() => {
+        // 加载失败不渲染播放器
+      });
+  }, []);
+
+  const track = tracks[current] ?? null;
 
   const playIndex = useMemo(
     () => (index: number) => {
       const audio = audioRef.current;
-      const nextTrack = musicPlaylist[index];
+      const nextTrack = tracks[index];
       if (!audio || !nextTrack) return;
       currentRef.current = index;
       setCurrent(index);
@@ -44,24 +64,25 @@ export function MusicPlayer() {
       audio.src = nextTrack.src;
       audio.play().then(() => setPlaying(true)).catch(() => setFailed(true));
     },
-    []
+    [tracks]
   );
 
   useEffect(() => {
+    if (tracks.length === 0) return;
+
     const audio = new Audio();
     audio.preload = "metadata";
     audioRef.current = audio;
-    if (musicPlaylist.length > 0) {
-      audio.src = musicPlaylist[current].src; // 预载元数据，但不播放
-    }
+    audio.src = tracks[current].src;
+
     const onTime = () => setTime(audio.currentTime);
     const onMetadata = () => {
       setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
       setFailed(false);
     };
     const onEnded = () => {
-      if (musicPlaylist.length > 0) {
-        playIndex((currentRef.current + 1) % musicPlaylist.length);
+      if (tracks.length > 0) {
+        playIndex((currentRef.current + 1) % tracks.length);
       }
     };
     const onError = () => setFailed(true);
@@ -76,7 +97,7 @@ export function MusicPlayer() {
     return () => {
       audio.pause();
       audio.removeAttribute("src");
-      audio.load(); // 立即释放网络连接
+      audio.load();
       audio.removeEventListener("timeupdate", onTime);
       audio.removeEventListener("loadedmetadata", onMetadata);
       audio.removeEventListener("ended", onEnded);
@@ -86,9 +107,9 @@ export function MusicPlayer() {
       audioRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [tracks.length]);
 
-  if (musicPlaylist.length === 0) return null;
+  if (tracks.length === 0) return null;
 
   const toggle = () => {
     const audio = audioRef.current;
@@ -142,7 +163,7 @@ export function MusicPlayer() {
             <button
               type="button"
               aria-label="上一首"
-              onClick={() => playIndex((current - 1 + musicPlaylist.length) % musicPlaylist.length)}
+              onClick={() => playIndex((current - 1 + tracks.length) % tracks.length)}
               className="press text-muted-foreground transition-colors hover:text-primary"
             >
               <SkipBack className="h-5 w-5" />
@@ -158,7 +179,7 @@ export function MusicPlayer() {
             <button
               type="button"
               aria-label="下一首"
-              onClick={() => playIndex((current + 1) % musicPlaylist.length)}
+              onClick={() => playIndex((current + 1) % tracks.length)}
               className="press text-muted-foreground transition-colors hover:text-primary"
             >
               <SkipForward className="h-5 w-5" />
@@ -166,8 +187,8 @@ export function MusicPlayer() {
           </div>
 
           <ul className="mt-4 flex flex-col divide-y divide-border border-t border-border">
-            {musicPlaylist.map((t, i) => (
-              <li key={`${t.title}-${i}`}>
+            {tracks.map((t, i) => (
+              <li key={t.id}>
                 <button
                   type="button"
                   onClick={() => playIndex(i)}
