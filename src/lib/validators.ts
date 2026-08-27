@@ -203,3 +203,14 @@ export const profileSchema = z.object({
       message: "社交链接数量不能超过 20 个",
     }),
 });
+
+/** 音乐曲目表单 */
+export const trackSchema = z.object({
+  title: z.string().trim().min(1, "歌曲名不能为空").max(100, "歌曲名过长"),
+  artist: z.string().trim().min(1, "歌手名不能为空").max(50, "歌手名过长"),
+  album: z.string().trim().max(100, "专辑名过长").optional().or(z.literal("")),
+  cover: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
+  src: z.string().trim().min(1, "请提供音频来源").max(2000, "音频地址过长"),
+  sourceType: z.enum(["upload", "url"]).default("url"),
+  duration: z.number().positive().nullable().optional(),
+});

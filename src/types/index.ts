@@ -96,3 +96,17 @@ export interface CommentItem {
   createdAt: Date;
   replies?: CommentItem[];
 }
+
+/** 音乐曲目列表项 */
+export interface TrackListItem {
+  id: string;
+  title: string;
+  artist: string;
+  album: string | null;
+  cover: string | null;
+  src: string;
+  sourceType: string;
+  duration: number | null;
+  sortOrder: number;
+  createdAt: Date;
+}
