@@ -21,6 +21,7 @@ model User {
   role      String   @default("USER")
   posts     Post[]
   tracks    Track[]
+  wallpapers Wallpaper[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -164,4 +165,20 @@ model Track {
 
   @@index([userId])
   @@index([sortOrder])
+}
+
+model Wallpaper {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // "video" | "web"，应用层 zod 约束
+  src       String   // video: /uploads/{uid}/videos/x.mp4；web: /uploads/{uid}/wallpapers/{folderId}/index.html
+  poster    String?
+  enabled   Boolean  @default(false)
+  userId    String
+  owner     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([enabled])
 }
