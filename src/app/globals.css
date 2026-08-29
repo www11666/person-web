@@ -36,11 +36,12 @@
   --destructive: 198 64 56;
   --destructive-foreground: 250 249 246;
 
-  /* —— 母色系（群青藏蓝）兜底种子参数 —— */
+  /* —— 母色系（群青藏蓝）兜底种子参数 ——
+     饱和度压在 62-74%、明度 46%，是「墨的群青」而非荧光蓝 */
   --seed-hue: 228;
-  --seed-sat: 72%;
-  --seed-light: 50%;
-  --seed-sat-dark: 84%;
+  --seed-sat: 62%;
+  --seed-light: 46%;
+  --seed-sat-dark: 74%;
   --seed-light-dark: 70%;
 
   /* —— 强调色族（HSL 三元组，由种子派生）—— */
@@ -155,6 +156,18 @@
   .underline-accent:hover,
   .group:hover .underline-accent {
     background-size: 100% 1.5px;
+  }
+
+  /* —— 常驻强调下划线 CTA（静止即有群青线，hover 加粗一笔）—— */
+  .underline-cta {
+    background-image: linear-gradient(hsl(var(--primary)), hsl(var(--primary)));
+    background-size: 100% 1.5px;
+    background-position: 100% 100%;
+    background-repeat: no-repeat;
+    transition: background-size var(--dur-base) var(--ease-out);
+  }
+  .underline-cta:hover {
+    background-size: 100% 2px;
   }
 
   /* —— 等宽数字 —— */
@@ -348,6 +361,59 @@
 }
 
 /* =========================================================
+   纸面颗粒 — 极淡噪点覆层，破数码平面感（印在一切之上）
+   ========================================================= */
+.grain-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+  opacity: 0.038;
+}
+.dark .grain-overlay {
+  opacity: 0.055;
+}
+
+/* =========================================================
+   动态壁纸背景层（Wallpaper Engine）
+   层序：墨纹(z-0) → 壁纸(z-0，DOM 靠后) → 纸感蒙层(z-0) → 颗粒(z-1) → 内容(relative)
+   ========================================================= */
+.site-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: 0;
+}
+/* 动效层：仅在允许动效时显示 */
+@media (prefers-reduced-motion: reduce) {
+  .site-bg-motion {
+    display: none;
+  }
+}
+/* 静帧层：仅在 reduced-motion 下显示 */
+@media (prefers-reduced-motion: no-preference) {
+  .site-bg-still {
+    display: none;
+  }
+}
+/* 纸感蒙层：压住壁纸保证衬线正文可读（亮=纸、暗=墨）；浓度可按截图效果微调 */
+.bg-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: hsl(246 245 241 / 0.72);
+}
+.dark .bg-scrim {
+  background: hsl(16 16 20 / 0.62);
+}
+
+/* =========================================================
    动效
    ========================================================= */
 @keyframes fade-up {
@@ -414,6 +480,224 @@
   }
 }
 
+/* 名片卡光斑弥散（缓慢漂移，transform-only） */
+@keyframes aurora-drift-a {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(44px, 28px, 0) scale(1.14);
+  }
+}
+@keyframes aurora-drift-b {
+  from {
+    transform: translate3d(0, 0, 0) scale(1.08);
+  }
+  to {
+    transform: translate3d(-36px, -24px, 0) scale(0.96);
+  }
+}
+@keyframes aurora-drift-c {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(28px, -32px, 0) scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aurora-1 {
+    animation: aurora-drift-a 22s ease-in-out infinite alternate;
+  }
+  .aurora-2 {
+    animation: aurora-drift-b 27s ease-in-out infinite alternate;
+  }
+  .aurora-3 {
+    animation: aurora-drift-c 19s ease-in-out infinite alternate;
+  }
+  .aurora-4 {
+    animation: aurora-drift-b 31s ease-in-out infinite alternate-reverse;
+  }
+  /* 光场色相呼吸：整片光斑缓慢 ±14° 摆动 */
+  .aurora-field {
+    animation: aurora-hue 44s ease-in-out infinite alternate;
+  }
+}
+
+/* =========================================================
+   名片卡 · 种子派生配色 — 光斑、数据彩字、渐变环同出一源
+   （--seed-hue 由 SiteSkin 写入；:root 提供兜底 228）
+   ========================================================= */
+.aurora-hue-1 {
+  background: hsl(var(--seed-hue) 90% 88% / 0.62);
+}
+.aurora-hue-2 {
+  background: hsl(calc(var(--seed-hue) + 42) 88% 86% / 0.58);
+}
+.aurora-hue-3 {
+  background: hsl(calc(var(--seed-hue) - 38) 92% 88% / 0.58);
+}
+.aurora-hue-4 {
+  background: hsl(calc(var(--seed-hue) + 76) 82% 90% / 0.5);
+}
+.dark .aurora-hue-1 {
+  background: hsl(var(--seed-hue) 70% 55% / 0.2);
+}
+.dark .aurora-hue-2 {
+  background: hsl(calc(var(--seed-hue) + 42) 65% 58% / 0.17);
+}
+.dark .aurora-hue-3 {
+  background: hsl(calc(var(--seed-hue) - 38) 70% 55% / 0.17);
+}
+.dark .aurora-hue-4 {
+  background: hsl(calc(var(--seed-hue) + 76) 60% 60% / 0.13);
+}
+
+.stat-c1 {
+  color: hsl(var(--seed-hue) 72% 45%);
+}
+.stat-c2 {
+  color: hsl(calc(var(--seed-hue) + 26) 64% 50%);
+}
+.stat-c3 {
+  color: hsl(calc(var(--seed-hue) - 22) 62% 51%);
+}
+.stat-c4 {
+  color: hsl(calc(var(--seed-hue) + 50) 58% 46%);
+}
+.dark .stat-c1 {
+  color: hsl(var(--seed-hue) 72% 70%);
+}
+.dark .stat-c2 {
+  color: hsl(calc(var(--seed-hue) + 26) 64% 73%);
+}
+.dark .stat-c3 {
+  color: hsl(calc(var(--seed-hue) - 22) 62% 74%);
+}
+.dark .stat-c4 {
+  color: hsl(calc(var(--seed-hue) + 50) 58% 70%);
+}
+
+/* 渐变环：种子色 conic，慢速旋转 */
+.ring-spin {
+  background: conic-gradient(
+    from 0deg,
+    hsl(var(--seed-hue) 80% 62%),
+    hsl(calc(var(--seed-hue) + 70) 72% 68%),
+    hsl(calc(var(--seed-hue) - 45) 78% 60%),
+    hsl(var(--seed-hue) 80% 62%)
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ring-spin {
+    animation: ring-rotate 7s linear infinite;
+  }
+}
+@keyframes ring-rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 玻璃流光：高光斜带缓慢扫过卡片 */
+.glass-sheen {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 42%,
+    rgb(255 255 255 / 0.35) 50%,
+    transparent 58%
+  );
+  transform: translateX(-70%);
+}
+.dark .glass-sheen {
+  background: linear-gradient(
+    115deg,
+    transparent 42%,
+    rgb(255 255 255 / 0.08) 50%,
+    transparent 58%
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glass-sheen {
+    animation: sheen-sweep 9s ease-in-out infinite;
+  }
+}
+@keyframes sheen-sweep {
+  0%,
+  55% {
+    transform: translateX(-70%);
+  }
+  85%,
+  100% {
+    transform: translateX(70%);
+  }
+}
+
+/* =========================================================
+   MaskedHeading — 文字蒙版填充（名字以照片/流光为墨）
+   ========================================================= */
+.masked-text {
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  /* 柔投影把填充字从浅色卡面托出 */
+  filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.22));
+}
+/* 老浏览器兜底：不支持文字裁切则实色显示 */
+@supports not ((-webkit-background-clip: text) or (background-clip: text)) {
+  .masked-text {
+    color: hsl(var(--foreground));
+    -webkit-text-fill-color: currentColor;
+    background-image: none;
+  }
+}
+/* 无照片兜底：种子色流光缓慢流动 */
+.masked-gradient {
+  background-image: linear-gradient(
+    110deg,
+    hsl(var(--seed-hue) 68% 42%),
+    hsl(calc(var(--seed-hue) + 45) 66% 55%),
+    hsl(calc(var(--seed-hue) - 35) 70% 48%),
+    hsl(var(--seed-hue) 68% 42%)
+  );
+  background-size: 260% 100%;
+  background-position: 0% 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .masked-gradient {
+    animation: masked-shimmer 9s ease-in-out infinite alternate;
+  }
+}
+@keyframes masked-shimmer {
+  from {
+    background-position: 0% 50%;
+  }
+  to {
+    background-position: 100% 50%;
+  }
+}
+/* 入场擦亮：自左向右（负 inset 防止削掉降部与抗锯齿边） */
+@media (prefers-reduced-motion: no-preference) {
+  .masked-wipe {
+    animation: masked-wipe 1.1s var(--ease-out) 0.25s both;
+  }
+}
+@keyframes masked-wipe {
+  from {
+    clip-path: inset(-12% 100% -12% 0);
+  }
+  to {
+    clip-path: inset(-12% -5% -12% 0);
+  }
+}
+
 /* 播放器等响条 */
 @keyframes eq-bar {
   0%,
@@ -434,6 +718,71 @@
   }
 }
 
+/* —— 入场动画工具类 —— */
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes stagger-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-fade-up {
+    animation: fade-up var(--dur-slow) var(--ease-out) both;
+  }
+  .animate-scale-in {
+    animation: scale-in var(--dur-slow) var(--ease-out) both;
+  }
+  .animate-slide-in-right {
+    animation: slide-in-right var(--dur-slow) var(--ease-out) both;
+  }
+  .animate-slide-in-left {
+    animation: slide-in-left var(--dur-slow) var(--ease-out) both;
+  }
+  .stagger-1 { animation-delay: 60ms; }
+  .stagger-2 { animation-delay: 120ms; }
+  .stagger-3 { animation-delay: 180ms; }
+  .stagger-4 { animation-delay: 240ms; }
+  .stagger-5 { animation-delay: 300ms; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -448,6 +797,14 @@
 /* =========================================================
    滚动条
    ========================================================= */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
