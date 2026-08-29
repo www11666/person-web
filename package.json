@@ -28,12 +28,12 @@
   "dependencies": {
     "@hookform/resolvers": "3.9.0",
     "@prisma/client": "5.22.0",
+    "adm-zip": "^0.6.0",
     "bcryptjs": "2.4.3",
     "clsx": "2.1.1",
     "dayjs": "1.11.13",
     "github-slugger": "2.0.0",
     "lucide-react": "0.441.0",
-    "motion": "^13.1.1",
     "next": "14.2.35",
     "next-auth": "4.24.11",
     "next-themes": "0.3.0",
@@ -53,6 +53,7 @@
   },
   "devDependencies": {
     "@tailwindcss/typography": "0.5.14",
+    "@types/adm-zip": "^0.5.8",
     "@types/bcryptjs": "2.4.6",
     "@types/node": "20.19.43",
     "@types/react": "18.3.31",
