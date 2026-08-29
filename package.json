@@ -52,6 +52,7 @@
     "zod": "3.23.8"
   },
   "devDependencies": {
+    "@fontsource/noto-serif-sc": "^5.3.0",
     "@tailwindcss/typography": "0.5.14",
     "@types/adm-zip": "^0.5.8",
     "@types/bcryptjs": "2.4.6",
