@@ -4,12 +4,28 @@ import { prisma } from "@/lib/prisma";
 import { wallpaperUpdateSchema } from "@/lib/validators";
 import { ok, fail, requireUser, handleApiError, readJsonBody } from "@/lib/api";
 
-/** 仅允许操作本用户 /uploads/{userId}/ 下的路径，返回磁盘绝对路径 */
+/**
+ * 仅允许操作本用户的壁纸/上传文件，返回磁盘绝对路径：
+ *  - /uploads/{userId}/…                      → public/uploads（视频等静态文件）
+ *  - /api/wallpaper-file/{userId}/wallpapers/… → storage/uploads（网页壁纸，非公开目录）
+ */
 function resolveOwnedUploadPath(urlPath: string, userId: string): string | null {
-  const prefix = `/uploads/${userId}/`;
-  if (!urlPath.startsWith(prefix)) return null;
-  const base = path.join(process.cwd(), "public", "uploads", userId);
-  const target = path.join(base, urlPath.slice(prefix.length));
+  const publicPrefix = `/uploads/${userId}/`;
+  const sandboxPrefix = `/api/wallpaper-file/${userId}/`;
+  if (urlPath.startsWith(publicPrefix)) {
+    return joinOwned(path.join(process.cwd(), "public", "uploads", userId), urlPath.slice(publicPrefix.length), userId);
+  }
+  if (urlPath.startsWith(sandboxPrefix)) {
+    return joinOwned(path.join(process.cwd(), "storage", "uploads", userId), urlPath.slice(sandboxPrefix.length), userId);
+  }
+  return null;
+}
+
+/** 拼接并校验目标仍锁定在该用户目录之下 */
+function joinOwned(base: string, relative: string, userId: string): string | null {
+  if (!relative || relative.includes("\0")) return null;
+  if (!userId || /[/\\]|\.\./.test(userId)) return null;
+  const target = path.join(base, relative);
   if (!target.startsWith(base + path.sep)) return null;
   return target;
 }

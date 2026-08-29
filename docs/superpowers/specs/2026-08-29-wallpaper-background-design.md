@@ -1,6 +1,7 @@
 # 动态壁纸背景功能设计（Wallpaper Engine）
 
 > 日期：2026-08-29
+> 实现修正（2026-08-30）：验证发现 middleware 响应头对 `public/` 静态文件不生效（dev 与 `next start` 均如此）。按本规格预留的退路实施，并进一步加强：**网页壁纸 zip 改存 `storage/uploads/{userId}/wallpapers/{folderId}/`（不进 Web 静态目录），全部文件仅经新增沙箱路由 `GET /api/wallpaper-file/{userId}/wallpapers/{folderId}/{...file}` 提供**，该路由强制附加 `Content-Security-Policy: sandbox allow-scripts` 与 `X-Content-Type-Options: nosniff`——同源直链绕过 iframe 的攻击面被结构性消除。middleware 的 uploads 放行与响应头保留作兼容层；视频仍走 `public/uploads`（需 range/静态服务）。
 
 ## 概述
 

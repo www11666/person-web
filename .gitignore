@@ -41,6 +41,9 @@ yarn-error.log*
 /public/uploads/*
 !/public/uploads/.gitkeep
 
+# 壁纸库存储（经 /api/wallpaper-file 沙箱路由提供，不走 Web 静态目录）
+/storage/*
+
 # 临时脚手架目录
 /scaffold-tmp
 

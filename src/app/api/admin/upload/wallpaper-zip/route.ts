@@ -62,7 +62,9 @@ export async function POST(request: Request) {
     }
 
     const folderId = randomUUID();
-    const targetRoot = path.join(process.cwd(), "public", "uploads", userId, "wallpapers", folderId);
+    // 壁纸是第三方任意 JS：存到 storage/（非 Web 静态目录），仅经
+    // /api/wallpaper-file 沙箱路由提供，避免同源直链绕过 iframe 沙箱
+    const targetRoot = path.join(process.cwd(), "storage", "uploads", userId, "wallpapers", folderId);
 
     try {
       for (const entry of entries) {
@@ -83,7 +85,10 @@ export async function POST(request: Request) {
     }
 
     return ok(
-      { url: `/uploads/${userId}/wallpapers/${folderId}/index.html`, folder: folderId },
+      {
+        url: `/api/wallpaper-file/${userId}/wallpapers/${folderId}/index.html`,
+        folder: folderId,
+      },
       { status: 201 }
     );
   } catch (error) {
