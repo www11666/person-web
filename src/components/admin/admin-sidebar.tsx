@@ -19,6 +19,8 @@ import {
   UserCircle,
   Users,
   Music,
+  ImageIcon,
+  Wallpaper,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -36,9 +38,12 @@ const COMMON_ITEMS = [
   { href: "/admin/categories", label: "分类管理", icon: FolderOpen, group: CONTENT_GROUP },
   { href: "/admin/tags", label: "标签管理", icon: Tags, group: CONTENT_GROUP },
   { href: "/admin/tracks", label: "音乐管理", icon: Music, group: CONTENT_GROUP },
+  { href: "/admin/photos", label: "照片管理", icon: ImageIcon, group: CONTENT_GROUP },
+  { href: "/admin/wallpapers", label: "壁纸背景", icon: Wallpaper, group: CONTENT_GROUP },
+  // 个人资料是每个登录用户自己的（昵称/头像/密码），后端为 requireUser，非管理员亦可见
+  { href: "/admin/profile", label: "个人资料", icon: UserCircle },
 ];
 const ADMIN_ITEMS = [
-  { href: "/admin/profile", label: "个人资料", icon: UserCircle, group: SYSTEM_GROUP },
   { href: "/admin/users", label: "用户管理", icon: Users, group: SYSTEM_GROUP },
   { href: "/admin/settings", label: "站点设置", icon: Settings, group: SYSTEM_GROUP },
 ];
