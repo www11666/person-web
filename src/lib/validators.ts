@@ -2,7 +2,7 @@
  * 服务端输入校验（zod）
  */
 import { z } from "zod";
-import { POST_STATUSES, POST_TYPES } from "@/types";
+import { POST_STATUSES, POST_TYPES, WALLPAPER_TYPES } from "@/types";
 
 // 允许中文 URL 标识（Next.js 会自动编码），其余仅小写字母、数字与连字符
 const slugPattern = /^[a-z0-9\u4e00-\u9fa5]+(?:-[a-z0-9\u4e00-\u9fa5]+)*$/;
@@ -204,13 +204,46 @@ export const profileSchema = z.object({
     }),
 });
 
+/** QQ音乐官方外链播放器地址前缀 */
+export const QQ_MUSIC_EMBED_PREFIX = "https://i.y.qq.com/n2/m/outchain/player/share.html";
+
 /** 音乐曲目表单 */
-export const trackSchema = z.object({
-  title: z.string().trim().min(1, "歌曲名不能为空").max(100, "歌曲名过长"),
-  artist: z.string().trim().min(1, "歌手名不能为空").max(50, "歌手名过长"),
-  album: z.string().trim().max(100, "专辑名过长").optional().or(z.literal("")),
-  cover: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
-  src: z.string().trim().min(1, "请提供音频来源").max(2000, "音频地址过长"),
+export const trackSchema = z
+  .object({
+    title: z.string().trim().min(1, "歌曲名不能为空").max(100, "歌曲名过长"),
+    artist: z.string().trim().min(1, "歌手名不能为空").max(50, "歌手名过长"),
+    album: z.string().trim().max(100, "专辑名过长").optional().or(z.literal("")),
+    cover: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
+    src: z.string().trim().min(1, "请提供音频来源").max(2000, "音频地址过长"),
+    sourceType: z.enum(["upload", "url", "qqmusic"]).default("url"),
+    duration: z.number().positive().nullable().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.sourceType === "qqmusic" && !data.src.startsWith(QQ_MUSIC_EMBED_PREFIX)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["src"], message: "QQ音乐链接无效，请重新解析分享链接" });
+    }
+  });
+
+/** 照片表单 */
+export const photoSchema = z.object({
+  src: z.string().trim().min(1, "请提供图片地址").max(2000, "图片地址过长"),
+  alt: z.string().trim().min(1, "图片描述不能为空").max(100, "描述过长"),
+  caption: z.string().trim().max(200, "标题过长").optional().or(z.literal("")),
+  month: z.string().trim().max(20, "月份标注过长").optional().or(z.literal("")),
   sourceType: z.enum(["upload", "url"]).default("url"),
-  duration: z.number().positive().nullable().optional(),
+});
+
+/** 壁纸表单 */
+export const wallpaperSchema = z.object({
+  name: z.string().trim().min(1, "壁纸名称不能为空").max(50, "名称过长"),
+  type: z.enum(WALLPAPER_TYPES),
+  src: z.string().trim().min(1, "请先上传壁纸文件").max(2000, "地址过长"),
+  poster: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
+});
+
+/** 壁纸更新（v1 仅启用切换；name/poster 端点保留，UI 暂不提供编辑页） */
+export const wallpaperUpdateSchema = z.object({
+  name: z.string().trim().min(1, "壁纸名称不能为空").max(50, "名称过长").optional(),
+  poster: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
+  enabled: z.boolean().optional(),
 });

@@ -110,3 +110,30 @@ export interface TrackListItem {
   sortOrder: number;
   createdAt: Date;
 }
+
+/** 照片列表项 */
+export interface PhotoListItem {
+  id: string;
+  src: string;
+  alt: string;
+  caption: string | null;
+  month: string | null;
+  sortOrder: number;
+  createdAt: Date;
+}
+
+/** 壁纸类型（数据库以 String 存储，应用层校验约束） */
+export const WALLPAPER_TYPES = ["video", "web"] as const;
+
+export type WallpaperType = (typeof WALLPAPER_TYPES)[number];
+
+/** 壁纸列表项 */
+export interface WallpaperListItem {
+  id: string;
+  name: string;
+  type: string;
+  src: string;
+  poster: string | null;
+  enabled: boolean;
+  createdAt: Date;
+}
