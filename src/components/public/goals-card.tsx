@@ -94,11 +94,11 @@ export function GoalsCard({
                       status ? TONE_CLASS[status.tone] : "text-muted-foreground/80"
                     )}
                   >
-                    {status
-                      ? g.done
-                        ? "完成"
-                        : `${g.progress}% · ${status.label}`
-                      : `${g.progress}%`}
+                    {g.done
+                      ? "完成"
+                      : status
+                        ? `${g.progress}% · ${status.label}`
+                        : `${g.progress}%`}
                   </span>
                 </div>
                 {g.detail && (
