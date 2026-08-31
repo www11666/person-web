@@ -219,14 +219,21 @@ describe("dayItems", () => {
     expect(items[0]).toMatchObject({ kind: "milestone", id: "m1", title: "生日" });
   });
 
-  test("单次精确命中并透传挂靠目标；过期单次不出现", () => {
+  test("单次精确命中并透传挂靠目标", () => {
     const hit = dayItems(msList, [], new Date(2026, 8, 28), YMD_TODAY);
     expect(hit).toHaveLength(1);
     expect(hit[0]).toMatchObject({
       kind: "milestone", id: "m2",
       goal: { title: "完成毕业设计", progress: 60 },
     });
-    expect(dayItems(msList, [], new Date(2026, 0, 1), YMD_TODAY)).toHaveLength(0);
+  });
+
+  // dayItems 是「某天全部事项」的日期查询，日历是记录：过期单次查其当日仍命中
+  // （过期剔除只属于时间流语义的 upcomingItems，已由上方 upcomingMilestones 用例覆盖）
+  test("过期单次也是记录：查其当日仍命中", () => {
+    const items = dayItems(msList, [], new Date(2026, 0, 1), YMD_TODAY);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "milestone", id: "m3", title: "旧日程", yearly: false });
   });
 
   test("截止日同日命中，已完成也返回（日历是记录）；逾期标记相对 today", () => {

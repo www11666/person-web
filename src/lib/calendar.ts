@@ -69,8 +69,7 @@ export function diffDays(a: Date, b: Date): number {
   return Math.round((startOfDay(a).getTime() - startOfDay(b).getTime()) / 86_400_000);
 }
 
-/** 某天命中的全部事项：纪念日跨年匹配；过期单次不出现（今天与未来照常）；
-    截止日精确同日（含已完成与已逾期，日历是记录），逾期标记相对 today */
+/** 某天命中的全部事项：纪念日跨年匹配；截止日精确同日（含已完成，日历是记录） */
 export function dayItems(
   milestones: CalendarMilestone[],
   deadlines: DeadlineGoal[],
@@ -81,7 +80,7 @@ export function dayItems(
   for (const m of milestones) {
     const hit = m.yearly
       ? m.date.getMonth() === date.getMonth() && m.date.getDate() === date.getDate()
-      : diffDays(m.date, today) >= 0 && sameDay(m.date, date);
+      : sameDay(m.date, date);
     if (hit) {
       items.push({ kind: "milestone", id: m.id, title: m.title, yearly: m.yearly, goal: m.goal ?? null });
     }
