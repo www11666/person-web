@@ -18,10 +18,17 @@ type MilestoneFormValues = {
   title: string;
   date: string;
   yearly: boolean;
+  goalId: string;
 };
 
-/** 重要日期行内管理：字段仅三项，添加即生效，误录删除重录 */
-export function MilestoneManager({ milestones }: { milestones: MilestoneListItem[] }) {
+/** 重要日期行内管理：字段仅四项，添加即生效，误录删除重录 */
+export function MilestoneManager({
+  milestones,
+  goals,
+}: {
+  milestones: MilestoneListItem[];
+  goals: { id: string; title: string }[];
+}) {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -36,17 +43,18 @@ export function MilestoneManager({ milestones }: { milestones: MilestoneListItem
     formState: { errors },
   } = useForm<MilestoneFormValues>({
     resolver: zodResolver(milestoneSchema),
-    defaultValues: { title: "", date: "", yearly: true },
+    defaultValues: { title: "", date: "", yearly: true, goalId: "" },
   });
 
   async function onAdd(values: MilestoneFormValues) {
     setAdding(true);
     setAddError(null);
     try {
+      const payload = { ...values, goalId: values.goalId || null };
       const response = await fetch("/api/admin/milestones", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify(payload),
       });
       const result = (await response.json()) as { success: boolean; error?: string | null };
       if (!response.ok || !result.success) {
@@ -114,6 +122,19 @@ export function MilestoneManager({ milestones }: { milestones: MilestoneListItem
               <span className="text-sm text-muted-foreground">每年重复</span>
             </span>
           </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="goalId">挂靠目标（可选）</Label>
+            <select
+              id="goalId"
+              className="h-9 w-52 rounded-md border border-input bg-transparent px-2 text-sm"
+              {...register("goalId")}
+            >
+              <option value="">不挂靠</option>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>{g.title}</option>
+              ))}
+            </select>
+          </div>
           <Button type="submit" loading={adding}>添加</Button>
         </form>
         {addError && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{addError}</p>}
@@ -135,6 +156,11 @@ export function MilestoneManager({ milestones }: { milestones: MilestoneListItem
                   <Badge variant="secondary">每年</Badge>
                 ) : (
                   <Badge variant="outline">单次</Badge>
+                )}
+                {m.goalId && (
+                  <Badge variant="secondary" className="max-w-40 truncate">
+                    ↳ {goals.find((g) => g.id === m.goalId)?.title ?? "已解挂"}
+                  </Badge>
                 )}
                 <Button
                   variant="ghost"

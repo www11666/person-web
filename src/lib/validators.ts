@@ -275,4 +275,6 @@ export const milestoneSchema = z.object({
   title: z.string().trim().min(1, "日期名称不能为空").max(30, "名称过长"),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "请选择日期"),
   yearly: z.boolean().default(true),
+  // 挂靠目标 id；空/缺省 = 不挂靠（服务端校验归属后落库）
+  goalId: z.string().max(50).nullable().optional(),
 });

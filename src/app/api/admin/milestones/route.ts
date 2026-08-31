@@ -36,11 +36,25 @@ export async function POST(request: NextRequest) {
     const parsed = milestoneSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
+    // 挂靠目标归属校验：必须存在且属于当前用户（ADMIN 可挂任意目标）
+    let goalId: string | null = null;
+    if (parsed.data.goalId) {
+      const goal = await prisma.goal.findFirst({
+        where:
+          session.user.role === "ADMIN"
+            ? { id: parsed.data.goalId }
+            : { id: parsed.data.goalId, userId: session.user.id },
+      });
+      if (!goal) return fail("挂靠的目标不存在", 400);
+      goalId = goal.id;
+    }
+
     const milestone = await prisma.milestone.create({
       data: {
         title: parsed.data.title,
         date: new Date(`${parsed.data.date}T00:00:00`),
         yearly: parsed.data.yearly,
+        goalId,
         userId: session.user.id,
       },
     });

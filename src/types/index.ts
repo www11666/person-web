@@ -157,5 +157,7 @@ export interface MilestoneListItem {
   title: string;
   date: Date;
   yearly: boolean;
+  /** 挂靠目标 id；null = 未挂靠 */
+  goalId: string | null;
   createdAt: Date;
 }
