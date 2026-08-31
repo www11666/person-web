@@ -145,6 +145,8 @@ export interface GoalListItem {
   detail: string | null;
   progress: number;
   done: boolean;
+  /** 截止日（本地零点）；null = 无期限 */
+  targetDate: Date | null;
   sortOrder: number;
   createdAt: Date;
 }

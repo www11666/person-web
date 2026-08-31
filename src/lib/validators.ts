@@ -262,6 +262,12 @@ export const goalSchema = z.object({
     .max(100, "进度最大 100")
     .default(0),
   done: z.boolean().default(false),
+  // 截止日 YYYY-MM-DD；空串 = 无期限（服务端转 null）
+  targetDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "日期格式不正确")
+    .optional()
+    .or(z.literal("")),
 });
 
 /** 重要日期表单（date 为 YYYY-MM-DD，服务端转本地零点存储） */

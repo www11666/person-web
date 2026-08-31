@@ -31,8 +31,9 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
           detail: goal.detail ?? "",
           progress: goal.progress,
           done: goal.done,
+          targetDate: goal.targetDate ? formatYMD(goal.targetDate) : "",
         }
-      : { title: "", detail: "", progress: 0, done: false },
+      : { title: "", detail: "", progress: 0, done: false, targetDate: "" },
   });
 
   async function onSubmit(values: GoalFormValues) {
@@ -75,6 +76,11 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
         <Input id="progress" type="number" min={0} max={100} step={1} className="w-32" {...register("progress")} />
         {errors.progress && <p className="text-xs text-destructive">{errors.progress.message}</p>}
       </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="targetDate">截止日期（可选）</Label>
+        <Input id="targetDate" type="date" className="w-44" {...register("targetDate")} />
+        <p className="text-xs text-muted-foreground">设置后展示在关于页日历与倒计时，留空为无期限</p>
+      </div>
       <div className="flex items-center gap-2">
         <input
           id="done"
@@ -93,4 +99,12 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
       </div>
     </form>
   );
+}
+
+/** Date → YYYY-MM-DD（本地，date input 受控值用） */
+function formatYMD(date: Date): string {
+  const d = new Date(date);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
 }

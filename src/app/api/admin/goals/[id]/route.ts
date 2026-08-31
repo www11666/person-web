@@ -29,6 +29,10 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         detail: parsed.data.detail || null,
         progress: parsed.data.done ? 100 : parsed.data.progress,
         done: parsed.data.done,
+        // 截止日按本地零点存储，空串/缺省 → null
+        targetDate: parsed.data.targetDate
+          ? new Date(`${parsed.data.targetDate}T00:00:00`)
+          : null,
       },
     });
     return ok(goal);
