@@ -209,3 +209,37 @@ export function upcomingMilestones(
     .sort((a, b) => a.nextDate.getTime() - b.nextDate.getTime())
     .slice(0, limit);
 }
+
+/** 统一时间流行（时间线卡渲染单元） */
+export type UpcomingItem =
+  | { kind: "milestone"; id: string; title: string; yearly: boolean; goal: LinkedGoalInfo | null; nextDate: Date; daysUntil: number }
+  | { kind: "deadline"; id: string; title: string; progress: number; done: false; overdue: boolean; nextDate: Date; daysUntil: number };
+
+/** 统一时间流：纪念日取下次发生日（过期单次剔除）；截止日只取未完成（done 不再提醒），
+    逾期以负数天置顶；按剩余天数升序取前 limit 条 */
+export function upcomingItems(
+  milestones: CalendarMilestone[],
+  deadlines: DeadlineGoal[],
+  today: Date,
+  limit = 5
+): UpcomingItem[] {
+  const todayStart = startOfDay(today);
+  const rows: UpcomingItem[] = [];
+  for (const m of milestones) {
+    const nextDate = nextOccurrence(m.date, m.yearly, todayStart);
+    if (!nextDate) continue;
+    rows.push({
+      kind: "milestone", id: m.id, title: m.title, yearly: m.yearly,
+      goal: m.goal ?? null, nextDate, daysUntil: diffDays(nextDate, todayStart),
+    });
+  }
+  for (const g of deadlines) {
+    if (g.done) continue;
+    const daysUntil = diffDays(g.targetDate, todayStart);
+    rows.push({
+      kind: "deadline", id: g.id, title: g.title, progress: g.progress,
+      done: false, overdue: daysUntil < 0, nextDate: g.targetDate, daysUntil,
+    });
+  }
+  return rows.sort((a, b) => a.daysUntil - b.daysUntil).slice(0, limit);
+}

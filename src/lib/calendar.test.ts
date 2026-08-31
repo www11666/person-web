@@ -10,6 +10,7 @@ import {
   nextOccurrence,
   dayItems,
   deadlineStatus,
+  upcomingItems,
   parseYMD,
   toYMD,
   startOfDay,
@@ -263,5 +264,49 @@ describe("deadlineStatus", () => {
     [new Date(2026, 7, 28), true, "完成", "done"],
   ])("%p done=%p → %p / %p", (target, done, label, tone) => {
     expect(deadlineStatus(target, YMD_TODAY, done)).toEqual({ label, tone });
+  });
+});
+
+/* ============================================================================
+ * 统一时间流（Task 3 追加）：upcomingItems —— 纪念日与目标截止合并排序
+ * brief 中的 TODAY 在本文件已被上方常量占用，按约定改用同日的 YMD_TODAY。
+ * ========================================================================== */
+
+describe("upcomingItems", () => {
+  test("逾期未完成置顶（负数天），已完成剔除", () => {
+    const rows = upcomingItems([], [
+      { id: "a", title: "未来", progress: 10, done: false, targetDate: new Date(2026, 11, 1) },
+      { id: "b", title: "逾期", progress: 20, done: false, targetDate: new Date(2026, 7, 30) },
+      { id: "c", title: "完成", progress: 100, done: true, targetDate: new Date(2026, 7, 29) },
+    ], YMD_TODAY);
+    expect(rows.map((r) => r.id)).toEqual(["b", "a"]);
+    expect(rows[0]).toMatchObject({ kind: "deadline", daysUntil: -1, overdue: true, done: false });
+  });
+
+  test("纪念日与截止日按临近合并排序", () => {
+    const rows = upcomingItems(
+      [{ id: "m", title: "生日", date: new Date(2000, 8, 12), yearly: true }],
+      [{ id: "g", title: "六级", progress: 35, done: false, targetDate: new Date(2026, 11, 14) }],
+      YMD_TODAY
+    );
+    expect(rows.map((r) => [r.kind, r.daysUntil])).toEqual([["milestone", 12], ["deadline", 105]]);
+  });
+
+  test("yearly 今年已过顺滚明年；limit 截断", () => {
+    const rows = upcomingItems([
+      { id: "m1", title: "元旦", date: new Date(2000, 0, 1), yearly: true },
+      { id: "m2", title: "中秋", date: new Date(2000, 8, 25), yearly: true },
+    ], [], YMD_TODAY, 1);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: "m2", daysUntil: 25, nextDate: new Date(2026, 8, 25) });
+  });
+
+  test("2-29 生日平年顺滚 3-1（nextOccurrence 既有行为回归）", () => {
+    const rows = upcomingItems(
+      [{ id: "leap", title: "闰日", date: new Date(2000, 1, 29), yearly: true }],
+      [],
+      parseYMD("2027-02-01")
+    );
+    expect(rows[0]?.nextDate).toEqual(new Date(2027, 2, 1));
   });
 });
