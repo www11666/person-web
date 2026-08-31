@@ -238,6 +238,10 @@ model Goal {
   progress  Int      @default(0)
   done      Boolean  @default(false)
   sortOrder Int      @default(0)
+  // 截止日（本地零点）；null = 无期限目标。驱动关于页日历 ◆ 标记与时间流倒计时
+  targetDate DateTime?
+  // 挂到该目标下的重要日期
+  milestones Milestone[]
   userId    String
   owner     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
@@ -252,6 +256,9 @@ model Milestone {
   title     String
   date      DateTime
   yearly    Boolean  @default(true)
+  // 挂靠的目标（可选）；目标删除时仅解挂（SetNull），日程保留
+  goalId    String?
+  goal      Goal?    @relation(fields: [goalId], references: [id], onDelete: SetNull)
   userId    String
   owner     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
