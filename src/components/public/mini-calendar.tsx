@@ -241,11 +241,15 @@ export function MiniCalendar({
           <p className="font-mono text-[10px] tracking-[0.16em] text-muted-foreground/70">
             {selected} · 当日
           </p>
-          <ul className="mt-1.5 flex flex-col gap-1.5">
-            {detailItems.map((item) => (
-              <DetailRow key={`${item.kind}-${item.id}`} item={item} />
-            ))}
-          </ul>
+          {detailItems.length === 0 ? (
+            <p className="mt-1.5 text-sm leading-6 text-muted-foreground/70">当日无事项</p>
+          ) : (
+            <ul className="mt-1.5 flex flex-col gap-1.5">
+              {detailItems.map((item) => (
+                <DetailRow key={`${item.kind}-${item.id}`} item={item} />
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </HudPanel>
