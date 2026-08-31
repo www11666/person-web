@@ -6,14 +6,25 @@ import { ok, fail, requireUser } from "@/lib/api";
 
 const MAX_SIZE = 200 * 1024 * 1024; // 200MB（Wallpaper Engine 视频普遍 30-100MB）
 
-/** 视频魔数检测（首块）：mp4 = offset 4 起 "ftyp"；webm = EBML 头 1A 45 DF A3 */
-function detectVideoType(chunk: Buffer): string | null {
-  if (chunk.length >= 8 && chunk.subarray(4, 8).toString("ascii") === "ftyp") return "mp4";
+/** 文件魔数检测（首块） */
+function detectMediaType(chunk: Buffer): { ext: string; type: string } | null {
+  // mp4 = offset 4 起 "ftyp"
+  if (chunk.length >= 8 && chunk.subarray(4, 8).toString("ascii") === "ftyp") {
+    return { ext: "mp4", type: "video" };
+  }
+  // webm = EBML 头 1A 45 DF A3
   if (
     chunk.length >= 4 &&
     chunk[0] === 0x1a && chunk[1] === 0x45 && chunk[2] === 0xdf && chunk[3] === 0xa3
   ) {
-    return "webm";
+    return { ext: "webm", type: "video" };
+  }
+  // gif = GIF87a or GIF89a
+  if (chunk.length >= 6) {
+    const head = chunk.subarray(0, 6).toString("ascii");
+    if (head === "GIF87a" || head === "GIF89a") {
+      return { ext: "gif", type: "gif" };
+    }
   }
   return null;
 }
@@ -29,15 +40,14 @@ export async function POST(request: Request) {
   if (contentLength > MAX_SIZE + 1024 * 1024) {
     return fail("视频文件不能超过 200MB", 413);
   }
-  if (!request.body) return fail("请选择要上传的视频文件", 400);
+  if (!request.body) return fail("请选择要上传的文件", 400);
 
   let stream: WriteStream | null = null;
   let filePath = "";
 
   try {
-    // 大文件流式写盘：不走 formData 全量缓冲，避免 200MB 内存尖峰
     const reader = request.body.getReader();
-    let extension: string | null = null;
+    let media: { ext: string; type: string } | null = null;
     let received = 0;
 
     for (;;) {
@@ -46,12 +56,12 @@ export async function POST(request: Request) {
       const chunk = Buffer.from(value);
 
       if (!stream) {
-        extension = detectVideoType(chunk);
-        if (!extension) {
+        media = detectMediaType(chunk);
+        if (!media) {
           await reader.cancel();
-          return fail("仅支持 MP4 / WebM 格式的视频", 400);
+          return fail("仅支持 MP4 / WebM / GIF 格式的文件", 400);
         }
-        const filename = `${Date.now()}-${randomUUID()}.${extension}`;
+        const filename = `${Date.now()}-${randomUUID()}.${media.ext}`;
         const uploadDir = path.join(process.cwd(), "public", "uploads", userId, "videos");
         filePath = path.join(uploadDir, filename);
         await mkdir(uploadDir, { recursive: true });
@@ -61,14 +71,14 @@ export async function POST(request: Request) {
       received += chunk.length;
       if (received > MAX_SIZE) {
         await reader.cancel();
-        return fail("视频文件不能超过 200MB", 413);
+        return fail("文件不能超过 200MB", 413);
       }
       if (!stream.write(chunk)) {
         await new Promise<void>((resolve) => stream!.once("drain", resolve));
       }
     }
 
-    if (!stream) return fail("请选择要上传的视频文件", 400);
+    if (!stream) return fail("请选择要上传的文件", 400);
 
     await new Promise<void>((resolve, reject) => {
       stream!.on("error", reject);
@@ -76,7 +86,8 @@ export async function POST(request: Request) {
     });
 
     const filename = path.basename(filePath);
-    return ok({ url: `/uploads/${userId}/videos/${filename}`, filename }, { status: 201 });
+    // type 一并返回：表单据此提交真实类型（UI 开关是「视频/GIF」二合一，服务端魔数才是准的）
+    return ok({ url: `/uploads/${userId}/videos/${filename}`, filename, type: media!.type }, { status: 201 });
   } catch (error) {
     console.error("视频上传失败：", error);
     return fail("上传失败，请稍后重试", 500);

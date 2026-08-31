@@ -21,6 +21,8 @@ import {
   Music,
   ImageIcon,
   Wallpaper,
+  Target,
+  CalendarHeart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +42,8 @@ const COMMON_ITEMS = [
   { href: "/admin/tracks", label: "音乐管理", icon: Music, group: CONTENT_GROUP },
   { href: "/admin/photos", label: "照片管理", icon: ImageIcon, group: CONTENT_GROUP },
   { href: "/admin/wallpapers", label: "壁纸背景", icon: Wallpaper, group: CONTENT_GROUP },
+  { href: "/admin/goals", label: "目标管理", icon: Target, group: CONTENT_GROUP },
+  { href: "/admin/milestones", label: "重要日期", icon: CalendarHeart, group: CONTENT_GROUP },
   // 个人资料是每个登录用户自己的（昵称/头像/密码），后端为 requireUser，非管理员亦可见
   { href: "/admin/profile", label: "个人资料", icon: UserCircle },
 ];

@@ -74,7 +74,7 @@ export default async function AdminTracksPage() {
                     <TableCell className="text-muted-foreground">{track.artist}</TableCell>
                     <TableCell>
                       <span className="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                        {track.sourceType === "upload" ? "已上传" : "外部链接"}
+                        {track.sourceType === "upload" ? "已上传" : track.sourceType === "qqmusic" ? "QQ音乐" : "外部链接"}
                       </span>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{track.sortOrder}</TableCell>

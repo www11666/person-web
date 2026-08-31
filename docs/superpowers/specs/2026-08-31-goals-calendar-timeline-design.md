@@ -90,7 +90,7 @@ export type UpcomingItem =
 
 | 函数 | 语义 |
 | --- | --- |
-| `dayItems(milestones, deadlines, date): CalendarItem[]` | 某天全部事项。纪念日沿用 yearly 跨年匹配；截止日精确同日（**含已完成**——日历是记录，完成的截止日显示空心 ◆）。 |
+| `dayItems(milestones, deadlines, date, today): CalendarItem[]` | 某天全部事项。纪念日沿用 yearly 跨年匹配；截止日精确同日（**含已完成**——日历是记录，完成的截止日显示空心 ◆）；`overdue` 相对 `today` 判定（未完成且截止日早于今日）。 |
 | `buildMonthGrid(year, month, today, milestones, deadlines)` | 网格单元的 `milestones` 字段改为 `items: CalendarItem[]`；固定 42 格不变。 |
 | `upcomingItems(milestones, deadlines, today, limit = 5): UpcomingItem[]` | 统一时间流：纪念日取 `nextOccurrence`（跨年续期、过期单次剔除）；截止日**只取未完成**（`done=true` 不再提醒），`daysUntil` 带符号（逾期为负）；合并按 `daysUntil` 升序（逾期置顶），截前 `limit` 条。 |
 | `deadlineStatus(targetDate, today, done): { label: string; tone: "normal" \| "soon" \| "today" \| "overdue" \| "done" }` | 目标行右侧文案与色调：完成 →「完成/done」；未完成按剩余天数 `d` 分档：`d < 0` →「逾期 N 天/overdue」、`d = 0` →「今天截止/today」、`1 ≤ d ≤ 3` →「剩 N 天/soon」、`d > 3` →「剩 N 天/normal」。 |

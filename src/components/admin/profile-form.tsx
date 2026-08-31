@@ -46,6 +46,8 @@ export function ProfileForm() {
       name: "",
       avatar: "",
       bio: "",
+      profession: "",
+      personaTag: "",
       socialLinks: {},
     },
   });
@@ -63,6 +65,8 @@ export function ProfileForm() {
               name: string;
               avatar?: string | null;
               bio?: string | null;
+              profession?: string | null;
+              personaTag?: string | null;
               socialLinks?: Record<string, string>;
             };
           }
@@ -73,6 +77,8 @@ export function ProfileForm() {
               name: result.data.name ?? "",
               avatar: result.data.avatar ?? "",
               bio: result.data.bio ?? "",
+              profession: result.data.profession ?? "",
+              personaTag: result.data.personaTag ?? "",
               socialLinks: {},
             });
             setLinks(
@@ -187,6 +193,27 @@ export function ProfileForm() {
               )}
             </div>
             <div className="flex flex-col gap-2">
+              <Label htmlFor="profession">专业</Label>
+              <Input id="profession" placeholder="如「信息安全」（选填）" {...register("profession")} />
+              {errors.profession && (
+                <p className="text-xs text-destructive">{errors.profession.message}</p>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="personaTag">个性标签</Label>
+              <Input
+                id="personaTag"
+                placeholder="如「广东轻工职业技术大学的一名学子 平时喜欢听歌 徒步」（选填）"
+                {...register("personaTag")}
+              />
+              {errors.personaTag && (
+                <p className="text-xs text-destructive">{errors.personaTag.message}</p>
+              )}
+              <p className="text-xs text-muted-foreground">
+                展示在首页姓名下方，最多 100 字
+              </p>
+            </div>
+            <div className="flex flex-col gap-2">
               <Label htmlFor="avatar">头像</Label>
               <Input
                 id="avatar"
@@ -230,6 +257,9 @@ export function ProfileForm() {
               {errors.bio && (
                 <p className="text-xs text-destructive">{errors.bio.message}</p>
               )}
+              <p className="text-xs text-muted-foreground">
+                展示在「关于」页名片下方与「博主们」目录
+              </p>
             </div>
           </CardContent>
         </Card>

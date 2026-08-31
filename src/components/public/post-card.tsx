@@ -1,47 +1,79 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Badge } from "@/components/ui/badge";
-import { formatDate, estimateReadingTime } from "@/lib/utils";
+import { estimateReadingTime } from "@/lib/utils";
 import type { PostListItem } from "@/types";
+import { Spotlight } from "@/components/public/spotlight";
 
 /**
- * 排检目录条目：日期｜标题+摘录｜标签｜封面缩略。
+ * 排检目录条目：序号｜日期+阅读元信息｜刻度标签+宋体标题+摘录｜封面缩略。
  * 整行可点（stretched link），标签为独立链接（避免嵌套 <a> 的非法结构）。
+ * 入场显影升入（ink-rise），行表面带聚光（Spotlight → .spot-row）。
  */
-export function PostCard({ post, hrefPrefix = "/blog" }: { post: PostListItem; hrefPrefix?: string }) {
+export function PostCard({
+  post,
+  hrefPrefix = "/blog",
+  index,
+}: {
+  post: PostListItem;
+  hrefPrefix?: string;
+  /** 排检序号（从 0 计）；不传则不渲染序号列位 */
+  index?: number;
+}) {
   const readingTime = estimateReadingTime(post.content ?? "");
   const tagLinks = post.tags.map(({ tag }) => tag);
   const postHref = `${hrefPrefix}/${post.slug}`;
   // 去掉栏目路径（/blog、/essay 等），落到站点根，再拼 /tag/
   const tagBase = hrefPrefix.replace(/\/[^/]+$/, "");
+  const d = post.publishedAt ? new Date(post.publishedAt) : null;
+  const dateStr = d
+    ? `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`
+    : "未发布";
 
   return (
-    <div className="group relative grid gap-x-6 gap-y-2 py-5 sm:grid-cols-[6.5rem_1fr_auto] sm:items-start">
-      {/* 日期（等宽数字） */}
-      <div className="sm:pt-0.5">
-        <p className="tabular font-mono text-[13px] text-muted-foreground">
-          {post.publishedAt ? formatDate(post.publishedAt) : "未发布"}
-        </p>
-        <p className="mt-0.5 hidden font-mono text-[11px] text-muted-foreground/60 sm:block">
-          {readingTime} 分钟读 · {post.views} 次阅
+    <Spotlight
+      className="ink-rise spot-row group relative grid gap-x-6 gap-y-2 py-6 transition-colors duration-200 hover:bg-accent/20 sm:grid-cols-[2.5rem_6.75rem_1fr_auto] sm:items-start sm:rounded-lg sm:px-3 sm:-mx-3"
+      style={index !== undefined ? ({ "--rise-i": index } as React.CSSProperties) : undefined}
+    >
+      {/* 左侧 accent 竖线指示器 */}
+      <div
+        className="absolute left-0 top-1/2 -translate-y-1/2 h-0 w-0 rounded-r bg-primary transition-all duration-300 group-hover:h-6 group-hover:w-0.5"
+        aria-hidden="true"
+      />
+
+      {/* 排检序号：宋体幽灵数字，hover 显影 */}
+      <p
+        className="hidden pt-0.5 font-display text-2xl font-semibold leading-none text-foreground/10 transition-colors duration-300 group-hover:text-primary/70 sm:block"
+        aria-hidden="true"
+      >
+        {index !== undefined ? String(index + 1).padStart(2, "0") : ""}
+      </p>
+
+      {/* 日期 + 阅读元信息（等宽数字，窄列防换行） */}
+      <div className="sm:pt-px">
+        <p className="tabular font-mono text-[13px] leading-5 text-muted-foreground">{dateStr}</p>
+        <p className="mt-1 font-mono text-[11px] leading-4 text-muted-foreground/60 transition-colors duration-200 group-hover:text-muted-foreground">
+          {readingTime} 分钟 · {post.views} 阅
         </p>
       </div>
 
       {/* 主体 */}
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          {post.category && (
-            <Badge variant="secondary" className="shrink-0 px-2 py-0.5 text-[11px]">
-              {post.category.name}
-            </Badge>
-          )}
-          <h2 className="text-lg font-semibold leading-snug tracking-tight transition-colors duration-300 group-hover:text-primary">
+        {/* 刻度标签：方点 + 栏目名（替代胶囊徽章） */}
+        {post.category && (
+          <p className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] tracking-[0.14em] text-primary/90">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-primary/75" />
+            {post.category.name}
+          </p>
+        )}
+
+        <h2 className="font-display text-xl font-semibold leading-snug tracking-tight sm:text-2xl">
+          <span className="underline-accent inline-block transition-transform duration-300 ease-out group-hover:translate-x-1">
             {post.title}
-          </h2>
-        </div>
+          </span>
+        </h2>
 
         {post.excerpt && (
-          <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
             {post.excerpt}
           </p>
         )}
@@ -52,7 +84,7 @@ export function PostCard({ post, hrefPrefix = "/blog" }: { post: PostListItem; h
               <Link
                 key={tag.slug}
                 href={`${tagBase}/tag/${tag.slug}`}
-                className="font-mono text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-primary hover:underline"
+                className="font-mono text-xs text-muted-foreground/80 underline-offset-2 transition-colors hover:text-primary hover:underline"
               >
                 #{tag.name}
               </Link>
@@ -63,13 +95,13 @@ export function PostCard({ post, hrefPrefix = "/blog" }: { post: PostListItem; h
 
       {/* 封面缩略（桌面端行内） */}
       {post.coverImage && (
-        <div className="hidden h-20 w-28 shrink-0 overflow-hidden rounded-md border border-border bg-muted sm:block">
+        <div className="hidden h-[4.5rem] w-32 shrink-0 overflow-hidden rounded-md border border-border bg-muted sm:block">
           <Image
             src={post.coverImage}
             alt=""
-            width={112}
-            height={80}
-            sizes="7rem"
+            width={128}
+            height={72}
+            sizes="8rem"
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         </div>
@@ -81,6 +113,6 @@ export function PostCard({ post, hrefPrefix = "/blog" }: { post: PostListItem; h
         aria-label={post.title}
         className="absolute inset-0 rounded-lg outline-none focus-visible:outline-2 focus-visible:outline-ring"
       />
-    </div>
+    </Spotlight>
   );
 }

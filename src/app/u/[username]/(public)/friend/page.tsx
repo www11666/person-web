@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
 import { PageHeader } from "@/components/public/page-header";
+import { Spotlight } from "@/components/public/spotlight";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
@@ -21,36 +23,55 @@ export default async function FriendPage({ params }: { params: { username: strin
 
   return (
     <div className="flex flex-col gap-10">
-      <PageHeader title="友链" description="我的朋友们" />
+      <PageHeader title="友链" description={`共 ${friends.length} 位朋友`} />
 
       {friends.length === 0 ? (
         <EmptyState title="暂无友链" description="敬请期待" />
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {friends.map((friend) => (
-            <a
+          {friends.map((friend, i) => (
+            <Spotlight
               key={friend.id}
-              href={friend.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group flex items-center gap-4 rounded-md border border-border p-4 transition-colors hover:border-primary/50"
+              className="ink-rise h-full"
+              style={{ "--rise-i": i } as React.CSSProperties}
             >
-              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border">
-                {friend.avatar ? (
-                  <Image src={friend.avatar} alt={friend.name} fill sizes="56px" className="object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-muted text-base font-bold text-muted-foreground">
-                    {friend.name.charAt(0)}
-                  </div>
-                )}
-              </div>
-              <div className="flex min-w-0 flex-col gap-1">
-                <span className="font-medium transition-colors group-hover:text-primary">{friend.name}</span>
-                {friend.description && (
-                  <span className="line-clamp-2 text-sm text-muted-foreground">{friend.description}</span>
-                )}
-              </div>
-            </a>
+              <a
+                href={friend.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="spot-row group flex h-full items-center gap-4 rounded-md border border-border p-4 transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-[0_14px_34px_-18px_rgba(27,26,23,0.3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.55)]"
+              >
+                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-border">
+                  {friend.avatar ? (
+                    <Image
+                      src={friend.avatar}
+                      alt={friend.name}
+                      fill
+                      sizes="56px"
+                      className="object-cover transition-transform duration-300 ease-out group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-muted text-base font-bold text-muted-foreground transition-colors duration-300 group-hover:text-primary">
+                      {friend.name.charAt(0)}
+                    </div>
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="flex items-center gap-1 font-medium transition-colors group-hover:text-primary">
+                    {friend.name}
+                    <ArrowUpRight
+                      aria-hidden="true"
+                      className="h-3.5 w-3.5 -translate-x-0.5 translate-y-0.5 text-primary opacity-0 transition-all duration-300 ease-out group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-100"
+                    />
+                  </span>
+                  {friend.description && (
+                    <span className="line-clamp-2 text-sm text-muted-foreground">
+                      {friend.description}
+                    </span>
+                  )}
+                </div>
+              </a>
+            </Spotlight>
           ))}
         </div>
       )}

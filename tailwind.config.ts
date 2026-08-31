@@ -49,6 +49,8 @@ const config: Config = {
       fontFamily: {
         sans: ["var(--font-ui)", "sans-serif"],
         mono: ["var(--font-mono)", "monospace"],
+        /* 展示字：宋体骨架（--font-display 指向思源宋），CJK/Latin 均由其覆盖 */
+        display: ["var(--font-display)", "var(--font-ui)", "serif"],
       },
       typography: {
         DEFAULT: {

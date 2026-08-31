@@ -149,7 +149,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           返回首页
         </Link>
 
-        <header className="mb-10 flex flex-col gap-4">
+        <header className="mb-10 flex flex-col gap-4 animate-fade-up">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px] text-muted-foreground">
             <Badge variant="secondary" className="px-2 py-0.5 text-[11px]">
               {post.category.name}
@@ -188,14 +188,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         </header>
 
         {post.coverImage && (
-          <div className="relative mb-10 aspect-[16/9] w-full overflow-hidden rounded-md border border-border">
+          <div className="relative mb-10 aspect-[16/9] w-full overflow-hidden rounded-lg border border-border animate-scale-in">
             <Image
               src={post.coverImage}
               alt={post.title}
               fill
               priority
               sizes="(min-width: 1024px) 720px, 100vw"
-              className="object-cover"
+              className="object-cover transition-transform duration-700 hover:scale-[1.02]"
             />
           </div>
         )}

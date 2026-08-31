@@ -7,8 +7,8 @@ export function PageHeader({
   description?: string;
 }) {
   return (
-    <header className="flex flex-col gap-2 border-b border-border pb-6 pt-2">
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
+    <header className="flex flex-col gap-2 border-b border-border pb-6 pt-2 animate-fade-up">
+      <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">{title}</h1>
       {description && <p className="max-w-2xl text-muted-foreground">{description}</p>}
     </header>
   );

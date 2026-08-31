@@ -18,6 +18,8 @@ model User {
   name        String
   avatar      String?
   bio         String?
+  profession  String?                   // 专业/职位，展示在关于页名片卡
+  personaTag  String?                   // 个性标签整句，展示在关于页名片下方落款
   socialLinks String   @default("{}")   // JSON 字符串，应用层解析
   // "ADMIN" | "USER"，应用层通过 zod/常量约束
   role        String   @default("USER")
@@ -30,6 +32,8 @@ model User {
   tracks      Track[]
   photos      Photo[]
   wallpapers  Wallpaper[]
+  goals       Goal[]
+  milestones  Milestone[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -107,6 +111,8 @@ model SiteSetting {
   avatar          String?
   // SQLite 不支持 Json 类型，使用 JSON 字符串存储，应用层负责解析
   socialLinks     String   @default("{}")
+  // 关于页 markdown 长文；空串表示未填写，前台隐藏正文区块
+  aboutContent    String   @default("")
   commentEnabled  Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
@@ -220,4 +226,34 @@ model Wallpaper {
 
   @@index([userId])
   @@index([enabled])
+}
+
+// 目标清单：展示在关于页目标卡（进度条 + 完成状态）
+model Goal {
+  id        String   @id @default(cuid())
+  title     String
+  detail    String?
+  // 0-100，应用层 zod 约束
+  progress  Int      @default(0)
+  done      Boolean  @default(false)
+  sortOrder Int      @default(0)
+  userId    String
+  owner     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, sortOrder])
+}
+
+// 重要日期：关于页日历点标记；yearly = 每年重复（生日/纪念日），否则单次日程
+model Milestone {
+  id        String   @id @default(cuid())
+  title     String
+  date      DateTime
+  yearly    Boolean  @default(true)
+  userId    String
+  owner     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
 }

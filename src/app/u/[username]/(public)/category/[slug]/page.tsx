@@ -99,8 +99,8 @@ export default async function CategoryPage({
         <EmptyState title="该分类下暂无文章" />
       ) : (
         <div className="flex flex-col divide-y divide-border border-y border-border">
-          {posts.map((post) => (
-            <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} />
+          {posts.map((post, i) => (
+            <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} index={i} />
           ))}
         </div>
       )}

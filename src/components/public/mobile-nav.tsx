@@ -35,9 +35,9 @@ export function MobileNav({
       </Button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-background/98 backdrop-blur">
+        <div className="fixed inset-0 z-50 flex flex-col bg-background/98 backdrop-blur animate-fade-up">
           <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-4">
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2.5 animate-slide-in-left stagger-1">
               {siteName && <LivingSeal name={siteName} size={34} />}
               <span className="text-base font-bold tracking-tight">{siteName}</span>
             </div>
@@ -55,8 +55,8 @@ export function MobileNav({
 
           <nav className="mx-auto w-full max-w-5xl flex-1 overflow-y-auto px-4 pb-8" aria-label="站点导航">
             <ul className="divide-y divide-border border-y border-border">
-              {items.map((item) => (
-                <li key={item.href}>
+              {items.map((item, i) => (
+                <li key={item.href} className={cn("animate-slide-in-right", `stagger-${Math.min(i + 1, 5)}`)}>
                   <Link
                     href={item.href}
                     onClick={() => setOpen(false)}

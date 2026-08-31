@@ -1,7 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   api: {
-    bodySizeLimit: "50mb",
+    bodySizeLimit: "1mb",
   },
   images: {
     // 封面图/头像既可能是本机 /uploads 下的本地文件，也可能是指向外部的 https 地址；

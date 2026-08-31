@@ -46,6 +46,7 @@ export function SettingsForm() {
       authorName: "",
       authorBio: "",
       avatar: "",
+      aboutContent: "",
       socialLinks: {
         github: "",
         email: "",
@@ -70,6 +71,7 @@ export function SettingsForm() {
             authorName: result.data.authorName,
             authorBio: result.data.authorBio,
             avatar: result.data.avatar ?? "",
+            aboutContent: result.data.aboutContent ?? "",
             socialLinks: {
               github: result.data.socialLinks?.github ?? "",
               email: result.data.socialLinks?.email ?? "",
@@ -177,6 +179,28 @@ export function SettingsForm() {
             <Textarea id="authorBio" {...register("authorBio")} />
             {errors.authorBio && (
               <p className="text-xs text-destructive">{errors.authorBio.message}</p>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>关于页</CardTitle>
+          <CardDescription>展示在「关于」页面名片下方的长文正文，支持 Markdown</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="aboutContent">关于页内容</Label>
+            <Textarea
+              id="aboutContent"
+              rows={14}
+              placeholder={"## 你好\n\n在这里用 Markdown 写你的自我介绍、技术方向、正在做的事……"}
+              className="font-mono text-sm"
+              {...register("aboutContent")}
+            />
+            {errors.aboutContent && (
+              <p className="text-xs text-destructive">{errors.aboutContent.message}</p>
             )}
           </div>
         </CardContent>

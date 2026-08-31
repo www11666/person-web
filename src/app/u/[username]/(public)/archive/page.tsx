@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import dayjs from "dayjs";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
-import { formatDateShort } from "@/lib/utils";
 import { PageHeader } from "@/components/public/page-header";
+import { ArchiveIndex, type ArchiveGroup } from "@/components/public/archive-index";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
@@ -15,10 +13,9 @@ export const metadata: Metadata = {
   description: "按年月时间线浏览全部文章",
 };
 
-interface ArchiveItem {
-  title: string;
-  slug: string;
-  publishedAt: Date | null;
+/** 条目内短日期 MM.DD（年份已由卷标标出） */
+function monthDay(date: Date): string {
+  return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
 }
 
 export default async function ArchivePage({ params }: { params: { username: string } }) {
@@ -33,17 +30,27 @@ export default async function ArchivePage({ params }: { params: { username: stri
       authorId: user.id,
     },
     orderBy: { publishedAt: "desc" },
-    select: { title: true, slug: true, publishedAt: true },
+    select: { title: true, slug: true, publishedAt: true, coverImage: true },
   });
 
-  const groups = new Map<string, ArchiveItem[]>();
+  /* 按年分卷；Map 保持插入序（倒序年卷）；日期序列化为纯字符串再交给客户端 */
+  const groups = new Map<string, ArchiveGroup["items"]>();
   for (const post of posts) {
     if (!post.publishedAt) continue;
-    const key = dayjs(post.publishedAt).format("YYYY年MM月");
+    const key = String(post.publishedAt.getFullYear());
     const items = groups.get(key) ?? [];
-    items.push(post);
+    items.push({
+      slug: post.slug,
+      title: post.title,
+      date: monthDay(post.publishedAt),
+      coverImage: post.coverImage,
+    });
     groups.set(key, items);
   }
+  const archiveGroups: ArchiveGroup[] = Array.from(groups.entries()).map(([year, items]) => ({
+    year,
+    items,
+  }));
 
   return (
     <div className="flex flex-col gap-10">
@@ -55,37 +62,7 @@ export default async function ArchivePage({ params }: { params: { username: stri
       {posts.length === 0 ? (
         <EmptyState title="暂无归档文章" />
       ) : (
-        <div className="flex flex-col gap-10">
-          {Array.from(groups.entries()).map(([month, items]) => (
-            <section key={month}>
-              <div className="flex items-baseline gap-3 border-b border-border pb-2">
-                <h2 className="font-mono text-sm font-semibold uppercase tracking-[0.25em]">
-                  {month}
-                </h2>
-                <span className="tabular font-mono text-xs text-muted-foreground">
-                  {items.length} 篇
-                </span>
-              </div>
-              <ul className="flex flex-col border-l border-border pl-5">
-                {items.map((post) => (
-                  <li key={post.slug}>
-                    <Link
-                      href={`/u/${user.username}/blog/${post.slug}`}
-                      className="group flex items-baseline justify-between gap-4 border-b border-border/60 py-3 transition-colors"
-                    >
-                      <span className="font-medium transition-colors group-hover:text-primary">
-                        {post.title}
-                      </span>
-                      <span className="tabular shrink-0 font-mono text-xs text-muted-foreground">
-                        {formatDateShort(post.publishedAt)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <ArchiveIndex groups={archiveGroups} basePath={`/u/${user.username}/blog`} />
       )}
     </div>
   );

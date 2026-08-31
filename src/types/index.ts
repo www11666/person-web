@@ -123,7 +123,7 @@ export interface PhotoListItem {
 }
 
 /** 壁纸类型（数据库以 String 存储，应用层校验约束） */
-export const WALLPAPER_TYPES = ["video", "web"] as const;
+export const WALLPAPER_TYPES = ["video", "web", "gif"] as const;
 
 export type WallpaperType = (typeof WALLPAPER_TYPES)[number];
 
@@ -135,5 +135,25 @@ export interface WallpaperListItem {
   src: string;
   poster: string | null;
   enabled: boolean;
+  createdAt: Date;
+}
+
+/** 目标列表项 */
+export interface GoalListItem {
+  id: string;
+  title: string;
+  detail: string | null;
+  progress: number;
+  done: boolean;
+  sortOrder: number;
+  createdAt: Date;
+}
+
+/** 重要日期列表项 */
+export interface MilestoneListItem {
+  id: string;
+  title: string;
+  date: Date;
+  yearly: boolean;
   createdAt: Date;
 }

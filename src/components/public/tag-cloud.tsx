@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/ui/empty-state";
+import { TagIndex, type TagIndexItem } from "@/components/public/tag-index";
 
 export interface TagCloudItem {
   slug: string;
@@ -7,15 +7,7 @@ export interface TagCloudItem {
   count: number;
 }
 
-/** 按文章数量缩放字号，形成标签云；目录索引式内联条目。 */
-function fontSizeByCount(count: number, max: number): string {
-  const ratio = max > 1 ? count / max : 0.5;
-  if (ratio > 0.8) return "text-lg";
-  if (ratio > 0.55) return "text-base";
-  if (ratio > 0.3) return "text-sm";
-  return "text-[13px]";
-}
-
+/** 标签目录：标尺行 + 目次。行级交互（聚光/计数/流光）隔离在 TagIndex 客户端组件。 */
 export function TagCloud({
   tags,
   basePath = "/tag",
@@ -24,29 +16,30 @@ export function TagCloud({
   basePath?: string;
 }) {
   if (tags.length === 0) {
-    return <p className="text-sm text-muted-foreground">暂无标签</p>;
+    return <EmptyState title="暂无标签" description="在后台给文章加上标签后，会收录在此" />;
   }
 
-  const maxCount = Math.max(...tags.map((tag) => tag.count), 1);
+  /* 篇数降序，同数按名称 */
+  const sorted: TagIndexItem[] = [...tags].sort(
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+  );
 
   return (
-    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2 border-y border-border py-6">
-      {tags.map((tag) => (
-        <Link
-          key={tag.slug}
-          href={`${basePath}/${tag.slug}`}
-          className={cn(
-            "group font-mono text-muted-foreground underline-offset-4 transition-colors hover:text-primary hover:underline",
-            fontSizeByCount(tag.count, maxCount)
-          )}
+    <div>
+      {/* 目录标尺：枚数起题，检线横出（归档年卷同款） */}
+      <div className="flex items-baseline gap-4 sm:gap-6">
+        <span
+          className="arch-rise shrink-0 font-display text-xl font-semibold tracking-tight sm:text-2xl"
+          style={{ "--rise-i": 0 } as React.CSSProperties}
         >
-          <span className="font-semibold text-foreground transition-colors group-hover:text-primary">
-            #
-          </span>
-          {tag.name}
-          <span className="tabular ml-0.5 text-xs text-muted-foreground/70">·{tag.count}</span>
-        </Link>
-      ))}
+          共 {sorted.length} 枚
+        </span>
+        <span aria-hidden="true" className="arch-rule h-px flex-1 origin-left bg-border" />
+      </div>
+
+      <div className="mt-2 sm:mt-3">
+        <TagIndex tags={sorted} basePath={basePath} />
+      </div>
     </div>
   );
 }

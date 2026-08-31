@@ -17,10 +17,10 @@ type UploadKind = "video" | "web";
 
 const UPLOAD_CONFIG: Record<UploadKind, { accept: string; endpoint: string; hint: string; label: string }> = {
   video: {
-    accept: "video/mp4,video/webm",
+    accept: "video/mp4,video/webm,image/gif",
     endpoint: "/api/admin/upload/video",
-    hint: "支持 MP4 / WebM，最大 200MB（Wallpaper Engine 视频壁纸可直接上传）",
-    label: "选择视频文件",
+    hint: "支持 MP4 / WebM / GIF，最大 200MB（Wallpaper Engine 壁纸可直接上传）",
+    label: "选择视频 / GIF 文件",
   },
   web: {
     accept: ".zip",
@@ -30,13 +30,14 @@ const UPLOAD_CONFIG: Record<UploadKind, { accept: string; endpoint: string; hint
   },
 };
 
-export function WallpaperForm() {
+export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [kind, setKind] = useState<UploadKind>("video");
+  const [kind, setKind] = useState<UploadKind>(initialKind ?? "video");
   const [uploading, setUploading] = useState(false);
   const [src, setSrc] = useState("");
+  const [srcType, setSrcType] = useState<string | null>(null); // 上传接口魔数检测出的真实类型（gif / video）
   const [poster, setPoster] = useState("");
   const [posterUploading, setPosterUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +46,7 @@ export function WallpaperForm() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<WallpaperFormValues>({
     resolver: zodResolver(wallpaperSchema),
@@ -54,7 +56,9 @@ export function WallpaperForm() {
   function switchKind(next: UploadKind) {
     if (next === kind) return;
     setKind(next);
+    setValue("type", next); // 同步 react-hook-form 内部状态
     setSrc(""); // 类型切换后旧文件地址失效，清空重传
+    setSrcType(null);
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -63,16 +67,19 @@ export function WallpaperForm() {
     setUploading(true);
     setError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch(UPLOAD_CONFIG[kind].endpoint, { method: "POST", body: formData });
-      const result = (await response.json()) as { success: boolean; data?: { url: string }; error?: string };
+      // 视频：File 作为原始请求体（服务端流式写盘，multipart 边界会破坏魔数检测）；
+      // zip：保持 multipart 表单（服务端 formData 解析）
+      const body = kind === "video" ? file : (() => { const fd = new FormData(); fd.append("file", file); return fd; })();
+      const response = await fetch(UPLOAD_CONFIG[kind].endpoint, { method: "POST", body });
+      const result = (await response.json()) as { success: boolean; data?: { url: string; type?: string }; error?: string };
       if (!response.ok || !result.success) {
         setError(result.error ?? "上传失败");
         setUploading(false);
         return;
       }
       setSrc(result.data!.url);
+      setSrcType(result.data!.type ?? null);
+      setValue("src", result.data!.url); // 同步到 react-hook-form，确保提交时值存在
     } catch {
       setError("上传失败，请稍后重试");
     }
@@ -95,6 +102,7 @@ export function WallpaperForm() {
         return;
       }
       setPoster(result.data!.url);
+      setValue("poster", result.data!.url);
     } catch {
       setError("封面上传失败，请稍后重试");
     }
@@ -105,10 +113,12 @@ export function WallpaperForm() {
     setSaving(true);
     setError(null);
     try {
+      // type 以服务端魔数检测为准（同一开关可传 MP4/WebM/GIF），未拿到时兜底用当前 kind
+      const payload = { ...values, type: srcType ?? kind, src, poster };
       const response = await fetch("/api/admin/wallpapers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, src, poster }),
+        body: JSON.stringify(payload),
       });
       const result = (await response.json()) as { success: boolean; error?: string | null };
       if (!response.ok || !result.success) {
@@ -137,7 +147,7 @@ export function WallpaperForm() {
             onClick={() => switchKind("video")}
           >
             <Film className="mr-1.5 h-3.5 w-3.5" />
-            视频壁纸
+            视频 / GIF 壁纸
           </Button>
           <Button
             type="button"
@@ -149,6 +159,7 @@ export function WallpaperForm() {
             网页壁纸
           </Button>
         </div>
+        {errors.type && <p className="text-xs text-destructive">{errors.type.message}</p>}
       </div>
 
       {/* 文件上传 */}

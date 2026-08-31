@@ -2,31 +2,23 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser, getSitePlateStats } from "@/lib/site";
-import { getPagination } from "@/lib/utils";
 import { IdentityPlate } from "@/components/public/identity-plate";
-import { PostCard } from "@/components/public/post-card";
-import { PhotoWall } from "@/components/public/photo-wall";
-import { Pagination } from "@/components/public/pagination";
+import { PostCarousel } from "@/components/public/post-carousel";
+import { DepthCarousel } from "@/components/public/depth-carousel";
 import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 6;
-const SITE_PATH = "/u/[username]";
-export { SITE_PATH as config };
+/** 首页只展示最新一叠，翻页职责交给归档页 */
+const DECK_SIZE = 8;
 
 export default async function SiteHomePage({
   params,
-  searchParams,
 }: {
   params: { username: string };
-  searchParams: { page?: string };
 }) {
   const user = await getSiteUser(params.username);
   if (!user) notFound();
-
-  const rawPage = Number(searchParams.page);
-  const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
 
   const basePath = `/u/${user.username}`;
   const baseWhere = {
@@ -34,13 +26,11 @@ export default async function SiteHomePage({
     status: "PUBLISHED" as const,
     publishedAt: { not: null },
   };
-  const [total, posts, stats] = await Promise.all([
-    prisma.post.count({ where: baseWhere }),
+  const [posts, stats, photos] = await Promise.all([
     prisma.post.findMany({
       where: { type: "POST", ...baseWhere },
       orderBy: { publishedAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      take: DECK_SIZE,
       select: {
         id: true, title: true, slug: true, excerpt: true, coverImage: true,
         views: true, publishedAt: true, content: true,
@@ -49,19 +39,57 @@ export default async function SiteHomePage({
       },
     }),
     getSitePlateStats(user.id),
+    prisma.photo.findMany({
+      where: { userId: user.id },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      select: { src: true, alt: true },
+    }),
   ]);
 
-  const pagination = getPagination(total, page, PAGE_SIZE);
+  const carouselItems = photos.map((p) => ({ image: p.src, alt: p.alt }));
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-20 sm:gap-24">
       {/* ===== 名帖首屏 ===== */}
-      <IdentityPlate user={user} stats={stats} variant="hero" basePath={basePath} />
+      <IdentityPlate
+        user={user}
+        stats={stats}
+        variant="hero"
+        basePath={basePath}
+        fillSrc={photos[0]?.src ?? null}
+      />
+
+      {/* ===== 影像（照片排检） ===== */}
+      {carouselItems.length > 0 && (
+        <section className="flex flex-col gap-6 reveal-on-scroll">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
+              <span aria-hidden="true" className="h-1.5 w-1.5 bg-primary/75" />
+              影像
+            </h2>
+            <span className="tabular font-mono text-xs text-muted-foreground">
+              {String(carouselItems.length).padStart(2, "0")} 张
+            </span>
+          </div>
+          <div className="mx-auto w-full max-w-5xl">
+            <DepthCarousel
+              items={carouselItems}
+              radius={470}
+              visibleCards={5}
+              cardWidth={230}
+              cardHeight={306}
+              autoplay
+              loop
+            />
+          </div>
+        </section>
+      )}
 
       {/* ===== 最近文章（排检目录） ===== */}
-      <section className="flex flex-col gap-6">
+      <section className="flex flex-col gap-6 reveal-on-scroll">
         <div className="flex items-center justify-between">
-          <h2 className="font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
+          <h2 className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
+            <span aria-hidden="true" className="h-1.5 w-1.5 bg-primary/75" />
             最近文章
           </h2>
           <Link
@@ -75,22 +103,9 @@ export default async function SiteHomePage({
         {posts.length === 0 ? (
           <EmptyState title="暂无文章" description="作者还没有发布文章" />
         ) : (
-          <div className="flex flex-col divide-y divide-border border-y border-border">
-            {posts.map((post) => (
-              <PostCard key={post.id} post={post} hrefPrefix={`${basePath}/blog`} />
-            ))}
-          </div>
+          <PostCarousel posts={posts} postHrefPrefix={`${basePath}/blog`} />
         )}
-
-        <Pagination
-          currentPage={pagination.page}
-          totalPages={pagination.totalPages}
-          basePath={basePath}
-        />
       </section>
-
-      {/* ===== 照片墙 ===== */}
-      <PhotoWall />
     </div>
   );
 }

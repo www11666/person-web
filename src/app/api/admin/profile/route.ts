@@ -12,7 +12,14 @@ export async function GET() {
   try {
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { name: true, avatar: true, bio: true, socialLinks: true },
+      select: {
+        name: true,
+        avatar: true,
+        bio: true,
+        profession: true,
+        personaTag: true,
+        socialLinks: true,
+      },
     });
     if (!user) return fail("用户不存在", 404);
     return ok({ ...user, socialLinks: parseSocialLinks(user.socialLinks) });
@@ -42,9 +49,18 @@ export async function PUT(request: NextRequest) {
         name: data.name,
         avatar: data.avatar || null,
         bio: data.bio || null,
+        profession: data.profession || null,
+        personaTag: data.personaTag || null,
         socialLinks: serializeSocialLinks(data.socialLinks),
       },
-      select: { name: true, avatar: true, bio: true, socialLinks: true },
+      select: {
+        name: true,
+        avatar: true,
+        bio: true,
+        profession: true,
+        personaTag: true,
+        socialLinks: true,
+      },
     });
     return ok({ ...user, socialLinks: parseSocialLinks(user.socialLinks) });
   } catch (error) {

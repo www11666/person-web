@@ -42,11 +42,12 @@ export default async function EssayPage({ params }: { params: { username: string
         <EmptyState title="暂无杂谈" description="敬请期待" />
       ) : (
         <div className="flex flex-col divide-y divide-border border-y border-border">
-          {essays.map((essay) => (
+          {essays.map((essay, i) => (
             <PostCard
               key={essay.id}
               post={essay}
               hrefPrefix={`/u/${user.username}/essay`}
+              index={i}
             />
           ))}
         </div>

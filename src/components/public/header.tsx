@@ -4,12 +4,11 @@ import { authOptions } from "@/lib/auth";
 import type { SiteUser } from "@/lib/site";
 import { LayoutDashboard, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LivingSeal } from "@/components/brand/living-seal";
-import { HeaderNav } from "@/components/public/header-nav";
-import { MobileNav } from "@/components/public/mobile-nav";
+import { GooeyNav } from "@/components/public/gooey-nav";
 import { LogoutButton } from "@/components/public/logout-button";
 import { SearchBar } from "@/components/public/search-bar";
 import { ThemeToggle } from "@/components/public/theme-toggle";
+import { WallpaperToggle } from "@/components/public/wallpaper-toggle";
 
 const NAV_ITEMS = [
   { label: "首页", href: "/" },
@@ -22,7 +21,7 @@ const NAV_ITEMS = [
   { label: "关于", href: "/about" },
 ];
 
-export async function Header({ user }: { user: SiteUser }) {
+export async function Header({ user, hasWallpaper }: { user: SiteUser; hasWallpaper: boolean }) {
   const session = await getServerSession(authOptions);
   const isLoggedIn = Boolean(session);
   const basePath = `/u/${user.username}`;
@@ -34,14 +33,10 @@ export async function Header({ user }: { user: SiteUser }) {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link href={basePath} className="group flex items-center gap-2.5" aria-label={user.name}>
-          <LivingSeal name={user.name} size={38} className="hidden sm:inline-block" />
-          <span className="text-lg font-bold tracking-tight transition-colors group-hover:text-primary">
-            {user.name}
-          </span>
-        </Link>
-
-        <HeaderNav items={items} />
+        {/* GooeyNav — 桌面端居中，移动端可滚动 */}
+        <div className="hidden min-w-0 flex-1 justify-center overflow-x-auto scrollbar-none lg:flex">
+          <GooeyNav items={items} />
+        </div>
 
         <div className="flex items-center gap-0.5">
           {isLoggedIn && (
@@ -63,8 +58,16 @@ export async function Header({ user }: { user: SiteUser }) {
             </Link>
           )}
           <SearchBar username={user.username} />
+          {/* 没有启用壁纸的站点不显示开关（点了也没有可见效果） */}
+          {hasWallpaper && <WallpaperToggle />}
           <ThemeToggle />
-          <MobileNav items={items} siteName={user.name} isLoggedIn={isLoggedIn} isAdmin={isLoggedIn} />
+        </div>
+      </div>
+
+      {/* 移动端 GooeyNav — 头部下方独立行 */}
+      <div className="border-t border-border lg:hidden">
+        <div className="mx-auto max-w-5xl overflow-x-auto px-4 py-2 scrollbar-none">
+          <GooeyNav items={items} className="mx-auto w-max" />
         </div>
       </div>
     </header>

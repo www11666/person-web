@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useCallback, useRef, useState } from "react";
 import { Music, Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -11,7 +11,13 @@ interface Track {
   album?: string | null;
   cover?: string | null;
   src: string;
+  sourceType?: string;
   duration?: number | null;
+}
+
+/** QQ 音乐曲目由官方外链 iframe 播放，不走 HTML5 Audio */
+function isQQ(t: Track | null): boolean {
+  return t?.sourceType === "qqmusic";
 }
 
 function fmtTime(s: number): string {
@@ -26,7 +32,7 @@ function fmtTime(s: number): string {
  * 展开为小卡（曲目目录行 + 进度 + 控制）。不自动播放，一首接一首；
  * 加载失败优雅降级为「音频不可用」，绝不死链崩溃。
  */
-export function MusicPlayer() {
+export function MusicPlayer({ username }: { username: string }) {
   const [open, setOpen] = useState(false);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [current, setCurrent] = useState(0);
@@ -39,7 +45,7 @@ export function MusicPlayer() {
 
   // 加载曲目列表
   useEffect(() => {
-    fetch("/api/tracks")
+    fetch(`/api/tracks?username=${encodeURIComponent(username)}`)
       .then((r) => r.json())
       .then((res: { success: boolean; data: Track[] | null }) => {
         if (res.success && res.data && res.data.length > 0) {
@@ -49,22 +55,33 @@ export function MusicPlayer() {
       .catch(() => {
         // 加载失败不渲染播放器
       });
-  }, []);
+  }, [username]);
 
   const track = tracks[current] ?? null;
 
-  const playIndex = useMemo(
-    () => (index: number) => {
+  const tracksRef = useRef(tracks);
+  tracksRef.current = tracks;
+
+  const playIndex = useCallback(
+    (index: number) => {
       const audio = audioRef.current;
-      const nextTrack = tracks[index];
+      const currentTracks = tracksRef.current;
+      const nextTrack = currentTracks[index];
       if (!audio || !nextTrack) return;
       currentRef.current = index;
       setCurrent(index);
       setFailed(false);
+      if (isQQ(nextTrack)) {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        setPlaying(false);
+        return;
+      }
       audio.src = nextTrack.src;
       audio.play().then(() => setPlaying(true)).catch(() => setFailed(true));
     },
-    [tracks]
+    []
   );
 
   useEffect(() => {
@@ -73,7 +90,10 @@ export function MusicPlayer() {
     const audio = new Audio();
     audio.preload = "metadata";
     audioRef.current = audio;
-    audio.src = tracks[current].src;
+    const currentTracks = tracksRef.current;
+    if (!isQQ(currentTracks[current])) {
+      audio.src = currentTracks[current].src;
+    }
 
     const onTime = () => setTime(audio.currentTime);
     const onMetadata = () => {
@@ -81,8 +101,9 @@ export function MusicPlayer() {
       setFailed(false);
     };
     const onEnded = () => {
-      if (tracks.length > 0) {
-        playIndex((currentRef.current + 1) % tracks.length);
+      const currentTracks = tracksRef.current;
+      if (currentTracks.length > 0) {
+        playIndex((currentRef.current + 1) % currentTracks.length);
       }
     };
     const onError = () => setFailed(true);
@@ -106,8 +127,7 @@ export function MusicPlayer() {
       audio.removeEventListener("play", onPlay);
       audioRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracks.length]);
+  }, [tracks.length, playIndex]);
 
   if (tracks.length === 0) return null;
 
@@ -142,49 +162,63 @@ export function MusicPlayer() {
             </button>
           </div>
 
-          {failed ? (
-            <p className="mt-3 font-mono text-[11px] text-destructive">音频暂不可用</p>
+          {isQQ(track) ? (
+            <iframe
+              key={track.id}
+              src={track.src}
+              className="mt-3 w-full rounded-md border border-border/60"
+              style={{ height: 120 }}
+              allow="autoplay; encrypted-media"
+              loading="lazy"
+              title={`${track.title} - ${track.artist}`}
+            />
           ) : (
-            <div className="mt-3">
-              <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-primary transition-[width] duration-200"
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-              <div className="mt-1 flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
-                <span>{fmtTime(time)}</span>
-                <span>{fmtTime(duration)}</span>
-              </div>
-            </div>
-          )}
+            <>
+              {failed ? (
+                <p className="mt-3 font-mono text-[11px] text-destructive">音频暂不可用</p>
+              ) : (
+                <div className="mt-3">
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-200"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 flex justify-between font-mono text-[10px] tabular-nums text-muted-foreground">
+                    <span>{fmtTime(time)}</span>
+                    <span>{fmtTime(duration)}</span>
+                  </div>
+                </div>
+              )}
 
-          <div className="mt-3 flex items-center justify-center gap-4">
-            <button
-              type="button"
-              aria-label="上一首"
-              onClick={() => playIndex((current - 1 + tracks.length) % tracks.length)}
-              className="press text-muted-foreground transition-colors hover:text-primary"
-            >
-              <SkipBack className="h-5 w-5" />
-            </button>
-            <button
-              type="button"
-              aria-label={playing ? "暂停" : "播放"}
-              onClick={toggle}
-              className="press flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
-            </button>
-            <button
-              type="button"
-              aria-label="下一首"
-              onClick={() => playIndex((current + 1) % tracks.length)}
-              className="press text-muted-foreground transition-colors hover:text-primary"
-            >
-              <SkipForward className="h-5 w-5" />
-            </button>
-          </div>
+              <div className="mt-3 flex items-center justify-center gap-4">
+                <button
+                  type="button"
+                  aria-label="上一首"
+                  onClick={() => playIndex((current - 1 + tracks.length) % tracks.length)}
+                  className="press text-muted-foreground transition-colors hover:text-primary"
+                >
+                  <SkipBack className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label={playing ? "暂停" : "播放"}
+                  onClick={toggle}
+                  className="press flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary/90"
+                >
+                  {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-px" />}
+                </button>
+                <button
+                  type="button"
+                  aria-label="下一首"
+                  onClick={() => playIndex((current + 1) % tracks.length)}
+                  className="press text-muted-foreground transition-colors hover:text-primary"
+                >
+                  <SkipForward className="h-5 w-5" />
+                </button>
+              </div>
+            </>
+          )}
 
           <ul className="mt-4 flex flex-col divide-y divide-border border-t border-border">
             {tracks.map((t, i) => (

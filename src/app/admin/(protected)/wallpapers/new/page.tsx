@@ -2,11 +2,17 @@ import { WallpaperForm } from "@/components/admin/wallpaper-form";
 
 export const metadata = { title: "添加壁纸" };
 
-export default function NewWallpaperPage() {
+/** kind 来自列表页分组「添加」入口（video=视频/GIF 上传通道，web=网页 zip） */
+export default function NewWallpaperPage({
+  searchParams,
+}: {
+  searchParams?: { kind?: string };
+}) {
+  const kind = searchParams?.kind === "web" ? "web" : "video";
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold tracking-tight">添加壁纸</h1>
-      <WallpaperForm />
+      <WallpaperForm initialKind={kind} />
     </div>
   );
 }

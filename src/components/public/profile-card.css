@@ -1,0 +1,240 @@
+/* ProfileCard —— ReactBits ProfileCard 同款竖版卡片：
+   背后辉光 + 内层渐变 + 星芒透光 + 指针高光 + 3D 倾斜 + 渐变字姓名。
+   指针变量由 profile-card.tsx 按帧写入，默认值收敛在 .pc-wrap 上（不污染 :root）。 */
+.pc-wrap {
+  --pointer-x: 50%;
+  --pointer-y: 50%;
+  --background-x: 50%;
+  --background-y: 50%;
+  --pointer-from-left: 0.5;
+  --pointer-from-top: 0.5;
+  --rotate-x: 0deg;
+  --rotate-y: 0deg;
+  --pc-icon: none;
+  --pc-inner-gradient: linear-gradient(145deg, hsla(228, 30%, 22%, 0.85) 0%, hsla(228, 24%, 48%, 0.35) 100%);
+  --pc-glow-color: hsla(228, 45%, 62%, 0.5);
+  --pc-glow-size: 50%;
+  --pc-opacity: 0;
+
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  height: clamp(500px, 76svh, 680px);
+  aspect-ratio: 0.718;
+  max-width: 100%;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pc-wrap.is-active {
+  --pc-opacity: 1;
+}
+
+/* 关于页缩小档（左上角资料卡）：高度交给 aspect-ratio，宽度由布局栏给；
+   人像构图与卡面文字一概不动，仅整体等比收小 */
+.pc-wrap--mini {
+  height: auto;
+  width: min(280px, 92vw);
+}
+
+/* 背后辉光（原 pc-behind） */
+.pc-behind {
+  position: absolute;
+  inset: -6%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at var(--pointer-x) var(--pointer-y),
+    var(--pc-glow-color) 0%,
+    transparent var(--pc-glow-size)
+  );
+  filter: blur(40px) saturate(1.1);
+  opacity: calc(0.8 * var(--pc-opacity));
+  transition: opacity 200ms ease;
+}
+
+.pc-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  perspective: 500px;
+}
+
+.pc-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 28px;
+  overflow: hidden;
+  /* 全不透底：壁纸/正文不得透过人像卡（透底会污了照片观感） */
+  background: #05060c;
+  box-shadow: rgba(0, 0, 0, 0.7) calc(var(--pointer-from-left) * 10px - 3px)
+    calc(var(--pointer-from-top) * 20px - 6px) 24px -8px;
+  transform: translateZ(0) rotateX(var(--rotate-y)) rotateY(var(--rotate-x));
+  transition: transform 700ms ease;
+}
+
+.pc-wrap.is-active .pc-card {
+  transition: none;
+}
+
+.pc-layer {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  pointer-events: none;
+}
+
+/* 内层渐变（原 innerGradient） */
+.pc-inside {
+  z-index: 1;
+  background-color: rgba(6, 8, 16, 0.6);
+  background-image: var(--pc-inner-gradient);
+}
+
+/* 星芒透光（原 pc-shine 简化版）：luminance 蒙版透出碎星 */
+.pc-shine {
+  z-index: 4;
+  mix-blend-mode: color-dodge;
+  opacity: 0.5;
+  filter: brightness(0.66) contrast(1.33) saturate(0.33);
+  transition: filter 0.8s ease, opacity 0.8s ease;
+  -webkit-mask-image: var(--pc-icon);
+  mask-image: var(--pc-icon);
+  -webkit-mask-mode: luminance;
+  mask-mode: luminance;
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 120px 120px;
+  mask-size: 120px 120px;
+  background-image: radial-gradient(
+    farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsl(222, 40%, 72%) 0%,
+    hsl(228, 30%, 48%) 45%,
+    transparent 80%
+  );
+}
+
+.pc-wrap.is-active .pc-shine {
+  filter: brightness(0.85) contrast(1.5) saturate(0.5);
+  opacity: 0.72;
+}
+
+/* 人像：通铺全卡，白底由压墨层染色 */
+.pc-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  user-select: none;
+}
+
+/* 群青压墨：multiply 把照片白底染进卡片色系，暗部保持墨色 */
+.pc-tint {
+  z-index: 3;
+  mix-blend-mode: multiply;
+  background-image: linear-gradient(
+    145deg,
+    hsla(228, 38%, 14%, 0.9) 0%,
+    hsla(228, 26%, 40%, 0.45) 100%
+  );
+}
+
+/* 顶部衬暗，保姓名/专业可读 */
+.pc-scrim {
+  z-index: 5;
+  background-image: linear-gradient(to bottom, hsla(228, 40%, 8%, 0.55), transparent 38%);
+}
+
+/* 无头像兜底：宋体首字 */
+.pc-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(4rem, 40vw, 7rem);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+/* 姓名区：渐变字 + 轻微指针视差（原 pc-content/pc-details） */
+.pc-details {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 6;
+  padding: 3rem 1.5rem 0;
+  text-align: center;
+  transform: translate3d(
+    calc(var(--pointer-from-left) * -6px + 3px),
+    calc(var(--pointer-from-top) * -6px + 3px),
+    0.1px
+  );
+  pointer-events: none;
+}
+
+.pc-name {
+  font-family: var(--font-display, "Noto Serif SC", serif);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  background-image: linear-gradient(to bottom, #fff 30%, hsl(228, 28%, 74%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  overflow-wrap: anywhere;
+}
+
+.pc-title {
+  margin-top: 0.7rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 1.5rem;
+  letter-spacing: 0.26em;
+  text-indent: 0.26em; /* 抵消末字字距，保持视觉居中 */
+  background-image: linear-gradient(to bottom, #fff 20%, hsl(228, 55%, 80%));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* 指针高光（原 pc-glare） */
+.pc-glare {
+  z-index: 7;
+  background-image: radial-gradient(
+    farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    hsl(248, 25%, 80%) 12%,
+    hsla(207, 40%, 30%, 0.8) 90%
+  );
+  mix-blend-mode: overlay;
+  filter: brightness(0.8) contrast(1.2);
+  opacity: calc(0.9 * var(--pc-opacity));
+  transition: opacity 200ms ease;
+}
+
+/* 细描边收边 */
+.pc-ring {
+  z-index: 8;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 0 40px rgba(0, 0, 0, 0.3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pc-card {
+    transform: none !important;
+    transition: none;
+  }
+
+  .pc-behind,
+  .pc-glare {
+    display: none;
+  }
+}

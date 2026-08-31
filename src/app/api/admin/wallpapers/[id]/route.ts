@@ -49,21 +49,11 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     });
     if (!owned) return fail("壁纸不存在", 404);
 
-    // 启用 = 独占：事务内先全停再启用
-    if (parsed.data.enabled === true) {
-      const [, enabled] = await prisma.$transaction([
-        prisma.wallpaper.updateMany({
-          where: { userId: owned.userId },
-          data: { enabled: false },
-        }),
-        prisma.wallpaper.update({ where: { id: owned.id }, data: { enabled: true } }),
-      ]);
-      return ok(enabled);
-    }
-
+    // 启用/停用直接落库：多张同时启用是合法状态（前台随机轮换基于全部启用项）
     const wallpaper = await prisma.wallpaper.update({
       where: { id: owned.id },
       data: {
+        ...(parsed.data.enabled !== undefined ? { enabled: parsed.data.enabled } : {}),
         ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
         ...(parsed.data.poster !== undefined ? { poster: parsed.data.poster || null } : {}),
       },

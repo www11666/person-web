@@ -28,6 +28,7 @@ function fmtUptime(sec: number): string {
  */
 export function StatusBar({ latestPublishedAt }: { latestPublishedAt: string | null }) {
   const [now, setNow] = useState<Date | null>(null);
+  const [ipTz, setIpTz] = useState<string | null>(null);
 
   useEffect(() => {
     setNow(new Date());
@@ -35,12 +36,26 @@ export function StatusBar({ latestPublishedAt }: { latestPublishedAt: string | n
     return () => window.clearInterval(id);
   }, []);
 
+  // 右侧时区优先取访客 IP 定位结果;查不到(内网/失败)则保持浏览器时区
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/geo")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { timezone?: string | null } | null) => {
+        if (!cancelled && data?.timezone) setIpTz(data.timezone);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const date = now ?? null;
   const uptimeSec = now ? Math.max(0, (now.getTime() - SESSION_START) / 1000) : -1;
-  const tz = now ? Intl.DateTimeFormat().resolvedOptions().timeZone : "";
+  const tz = ipTz ?? (now ? Intl.DateTimeFormat().resolvedOptions().timeZone : "");
 
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 font-mono text-[11px] tabular-nums text-muted-foreground sm:px-6">
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-1 px-4 pb-2 pt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground sm:px-6">
       <span className="inline-flex items-center gap-1.5">
         <span
           className="inline-block h-1.5 w-1.5 rounded-full"

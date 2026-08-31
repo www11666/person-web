@@ -98,6 +98,7 @@ export const settingsSchema = z.object({
   authorName: z.string().trim().min(1, "作者姓名不能为空").max(50, "作者姓名过长"),
   authorBio: z.string().trim().max(500, "作者简介过长"),
   avatar: z.string().trim().max(500, "头像地址过长").optional().or(z.literal("")),
+  aboutContent: z.string().max(20000, "关于页内容过长").default(""),
   socialLinks: z
     .record(z.string().regex(socialKeyPattern), z.string().trim().max(500))
     .refine((links) => Object.keys(links).length <= 20, {
@@ -197,6 +198,8 @@ export const profileSchema = z.object({
   name: z.string().trim().min(1, "昵称不能为空").max(50, "昵称过长"),
   avatar: z.string().trim().max(500, "头像地址过长").optional().or(z.literal("")),
   bio: z.string().trim().max(500, "简介过长").optional().or(z.literal("")),
+  profession: z.string().trim().max(30, "专业过长").optional().or(z.literal("")),
+  personaTag: z.string().trim().max(100, "个性标签过长").optional().or(z.literal("")),
   socialLinks: z
     .record(z.string().regex(socialKeyPattern), z.string().trim().max(500))
     .refine((links) => Object.keys(links).length <= 20, {
@@ -246,4 +249,24 @@ export const wallpaperUpdateSchema = z.object({
   name: z.string().trim().min(1, "壁纸名称不能为空").max(50, "名称过长").optional(),
   poster: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
   enabled: z.boolean().optional(),
+});
+
+/** 目标表单（进度 0-100） */
+export const goalSchema = z.object({
+  title: z.string().trim().min(1, "目标不能为空").max(60, "标题过长"),
+  detail: z.string().trim().max(200, "备注过长").optional().or(z.literal("")),
+  progress: z.coerce
+    .number({ invalid_type_error: "进度需为数字" })
+    .int("进度需为整数")
+    .min(0, "进度最小 0")
+    .max(100, "进度最大 100")
+    .default(0),
+  done: z.boolean().default(false),
+});
+
+/** 重要日期表单（date 为 YYYY-MM-DD，服务端转本地零点存储） */
+export const milestoneSchema = z.object({
+  title: z.string().trim().min(1, "日期名称不能为空").max(30, "名称过长"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "请选择日期"),
+  yearly: z.boolean().default(true),
 });

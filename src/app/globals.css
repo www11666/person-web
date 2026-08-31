@@ -179,10 +179,10 @@
 
   /* —— 排检线（hairline 分隔）—— */
   .rule-t {
-    border-top: 1px solid hsl(var(--border));
+    border-top: 1px solid rgb(var(--border));
   }
   .rule-b {
-    border-bottom: 1px solid hsl(var(--border));
+    border-bottom: 1px solid rgb(var(--border));
   }
 }
 
@@ -191,7 +191,7 @@
    ========================================================= */
 .prose-custom {
   @apply prose prose-zinc max-w-none dark:prose-invert;
-  color: hsl(var(--foreground));
+  color: rgb(var(--foreground));
 }
 
 .prose-custom h1,
@@ -199,12 +199,12 @@
 .prose-custom h3,
 .prose-custom h4 {
   @apply scroll-mt-24 font-semibold tracking-tight;
-  color: hsl(var(--foreground));
+  color: rgb(var(--foreground));
 }
 
 .prose-custom h2 {
   @apply mt-12 pb-3 text-2xl;
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: 1px solid rgb(var(--border));
 }
 
 .prose-custom h3 {
@@ -214,7 +214,7 @@
 .prose-custom p,
 .prose-custom ul,
 .prose-custom ol {
-  color: hsl(var(--foreground) / 0.92);
+  color: rgb(var(--foreground) / 0.92);
   line-height: 1.85;
 }
 
@@ -233,8 +233,8 @@
 
 .prose-custom pre {
   @apply my-6 overflow-x-auto rounded-md p-4 text-[13.5px] leading-relaxed;
-  background: hsl(var(--muted));
-  border: 1px solid hsl(var(--border));
+  background: rgb(var(--muted));
+  border: 1px solid rgb(var(--border));
 }
 
 .prose-custom :where(code):not(:where(pre code, [class*="language"])) {
@@ -257,7 +257,7 @@
 .prose-custom blockquote {
   @apply my-6 border-l-2 pl-4;
   border-color: hsl(var(--primary) / 0.5);
-  color: hsl(var(--muted-foreground));
+  color: rgb(var(--muted-foreground));
 }
 
 .prose-custom table {
@@ -274,6 +274,53 @@
   margin-left: auto;
   margin-right: auto;
   max-width: calc(46rem - 2.2rem);
+}
+
+/* =========================================================
+   关于页长文 — 左对齐编辑排版（scoped，不干扰博客阅读列）
+   ========================================================= */
+.about-essay {
+  max-width: 42rem;
+}
+
+/* 覆写 prose 的居中阅读列：关于页所有板块与名片同左缘 */
+.about-essay :where(h1, h2, h3, h4, p, ul, ol, pre, blockquote) {
+  margin-left: 0;
+  margin-right: 0;
+  max-width: none;
+}
+
+.about-essay table {
+  margin-left: 0;
+  margin-right: 0;
+  max-width: none;
+}
+
+/* 章节 h2：宋体 + 前置细横线，替代模板感的全宽分割线 */
+.about-essay h2 {
+  @apply mt-14 pb-0 font-display text-[1.35rem] font-semibold;
+  border-bottom: none;
+  letter-spacing: 0.02em;
+}
+
+.about-essay h2::before {
+  content: "";
+  display: block;
+  width: 1.5rem;
+  height: 1px;
+  margin-bottom: 0.875rem;
+  background: rgb(var(--foreground) / 0.35);
+}
+
+/* 首个 h2 顶格，避免把栏目标签行推开 */
+.about-essay > h2:first-child {
+  margin-top: 0;
+}
+
+/* 首段 lead：略大、更浓，作开篇引言 */
+.about-essay > p:first-of-type {
+  @apply text-[17px];
+  color: rgb(var(--foreground));
 }
 
 /* =========================================================
@@ -380,7 +427,7 @@
 
 /* =========================================================
    动态壁纸背景层（Wallpaper Engine）
-   层序：墨纹(z-0) → 壁纸(z-0，DOM 靠后) → 纸感蒙层(z-0) → 颗粒(z-1) → 内容(relative)
+   层序：墨纹(z-0) → 壁纸(z-0，DOM 靠后) → 纸感蒙层(z-0) → gif画片(DOM 靠后于蒙层) → 颗粒(z-1) → 内容(relative)
    ========================================================= */
 .site-bg {
   position: fixed;
@@ -391,28 +438,117 @@
   object-fit: cover;
   border: 0;
 }
-/* 动效层：仅在允许动效时显示 */
+/* 壁纸轮换进场：从墨纹上淡入，不抢正文 */
+@keyframes site-bg-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.site-bg-enter {
+  animation: site-bg-enter 1.2s ease both;
+}
+/* 小尺寸 GIF「画片群」：小图放大必糊，故所有启用的 GIF 一起以原始比例
+   散布页边——每张独立随机落位，缓慢浮动摇曳、各自定时挪位。
+   群容器为全视口图层（不参与命中，正文压在其上）；单张落位由组件内联
+   left/top 百分比给出（全视口连续随机），槽位 translate(-50%,-50%) 以画片
+   中心对齐锚点，挪位经 left/top 平滑滑动。
+   本块须在下方 prefers-reduced-motion 之前声明，动效隐藏优先级更高。 */
+.site-bg-stamp-group {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.site-bg-stamp-slot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  transition:
+    left 1.4s ease-in-out,
+    top 1.4s ease-in-out;
+}
+.site-bg-stamp {
+  position: static;
+  /* 单张尽量大但不超 340px（200px 素材 1.7 倍内保清晰）；
+     尺寸上限（24vw/34vh）与落位边距（12%/18%）互相咬合，任意落点不出屏；
+     max-width 24vw 兜底等比缩，超宽素材不横占屏幕 */
+  width: auto;
+  height: min(340px, 34vh);
+  max-width: 24vw;
+  box-shadow:
+    0 0 0 10px rgb(var(--muted)),
+    0 0 0 11px rgb(var(--border)),
+    0 24px 48px rgb(27 26 23 / 0.16);
+  /* 逐张淡入（animationDelay 由组件内联错峰）+ 浮动摇曳，相位随错峰自然散开 */
+  animation:
+    site-bg-enter 1.2s ease both,
+    site-bg-stamp-float 7s ease-in-out infinite;
+}
+/* 相邻两张倾角/横移相反 → 错落感（变量设在槽位上，由画片继承） */
+.site-bg-stamp-slot:nth-child(odd) {
+  --tilt: -1.3deg;
+  --sway: 4px;
+}
+.site-bg-stamp-slot:nth-child(even) {
+  --tilt: 1.1deg;
+  --sway: -14px;
+}
+@keyframes site-bg-stamp-float {
+  0%,
+  100% {
+    transform: translate(var(--sway, 0px), 0) rotate(var(--tilt, 0deg));
+  }
+  50% {
+    transform: translate(var(--sway, 0px), -14px) rotate(var(--tilt, 0deg));
+  }
+}
+@media (max-width: 1679px) {
+  .site-bg-stamp-group {
+    display: none;
+  }
+}
+/* 动效层：仅在允许动效时显示（声明在画片块之后，reduced-motion 下画片一并隐藏） */
 @media (prefers-reduced-motion: reduce) {
   .site-bg-motion {
     display: none;
   }
 }
+
 /* 静帧层：仅在 reduced-motion 下显示 */
 @media (prefers-reduced-motion: no-preference) {
   .site-bg-still {
     display: none;
   }
 }
-/* 纸感蒙层：压住壁纸保证衬线正文可读（亮=纸、暗=墨）；浓度可按截图效果微调 */
+/* 访客关闭壁纸：壁纸层与纸感蒙层一并隐藏，露出底下墨纹（开关把 wp-off 挂到 <html>） */
+.wp-off .site-bg,
+.wp-off .site-bg-stamp-group,
+.wp-off .bg-scrim {
+  display: none;
+}
+/* 纸感蒙层：压住壁纸保证衬线正文可读（亮=纸、暗=墨，随 token 双态翻转）。
+   纵向渐变——首屏与页脚更实、中段稍透，壁纸退成「纸下水印」而非主角。 */
 .bg-scrim {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: hsl(246 245 241 / 0.72);
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--background) / 0.9) 0%,
+    rgb(var(--background) / 0.78) 46%,
+    rgb(var(--background) / 0.88) 100%
+  );
 }
 .dark .bg-scrim {
-  background: hsl(16 16 20 / 0.62);
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--background) / 0.86) 0%,
+    rgb(var(--background) / 0.74) 46%,
+    rgb(var(--background) / 0.84) 100%
+  );
 }
 
 /* =========================================================
@@ -528,66 +664,68 @@
 
 /* =========================================================
    名片卡 · 种子派生配色 — 光斑、数据彩字、渐变环同出一源
-   （--seed-hue 由 SiteSkin 写入；:root 提供兜底 228）
+   色相一律在母色 ±24° 内波动：是「同一枚群青的呼吸」，
+   不是彩虹光场（--seed-hue 由 SiteSkin 写入；:root 兜底 228）
    ========================================================= */
 .aurora-hue-1 {
-  background: hsl(var(--seed-hue) 90% 88% / 0.62);
+  background: hsl(var(--seed-hue) 64% 88% / 0.5);
 }
 .aurora-hue-2 {
-  background: hsl(calc(var(--seed-hue) + 42) 88% 86% / 0.58);
+  background: hsl(calc(var(--seed-hue) + 14) 58% 86% / 0.42);
 }
 .aurora-hue-3 {
-  background: hsl(calc(var(--seed-hue) - 38) 92% 88% / 0.58);
+  background: hsl(calc(var(--seed-hue) - 12) 62% 88% / 0.4);
 }
 .aurora-hue-4 {
-  background: hsl(calc(var(--seed-hue) + 76) 82% 90% / 0.5);
+  background: hsl(calc(var(--seed-hue) + 22) 54% 90% / 0.32);
 }
 .dark .aurora-hue-1 {
-  background: hsl(var(--seed-hue) 70% 55% / 0.2);
+  background: hsl(var(--seed-hue) 62% 56% / 0.18);
 }
 .dark .aurora-hue-2 {
-  background: hsl(calc(var(--seed-hue) + 42) 65% 58% / 0.17);
+  background: hsl(calc(var(--seed-hue) + 14) 56% 58% / 0.15);
 }
 .dark .aurora-hue-3 {
-  background: hsl(calc(var(--seed-hue) - 38) 70% 55% / 0.17);
+  background: hsl(calc(var(--seed-hue) - 12) 60% 56% / 0.14);
 }
 .dark .aurora-hue-4 {
-  background: hsl(calc(var(--seed-hue) + 76) 60% 60% / 0.13);
+  background: hsl(calc(var(--seed-hue) + 22) 52% 60% / 0.11);
 }
 
+/* 数据彩字：同族微彩（群青 → 蓝紫 → 靛），主次靠明度差不靠色相差 */
 .stat-c1 {
-  color: hsl(var(--seed-hue) 72% 45%);
+  color: hsl(var(--seed-hue) 56% 40%);
 }
 .stat-c2 {
-  color: hsl(calc(var(--seed-hue) + 26) 64% 50%);
+  color: hsl(calc(var(--seed-hue) + 12) 46% 44%);
 }
 .stat-c3 {
-  color: hsl(calc(var(--seed-hue) - 22) 62% 51%);
+  color: hsl(calc(var(--seed-hue) - 8) 50% 42%);
 }
 .stat-c4 {
-  color: hsl(calc(var(--seed-hue) + 50) 58% 46%);
+  color: hsl(calc(var(--seed-hue) + 20) 42% 47%);
 }
 .dark .stat-c1 {
-  color: hsl(var(--seed-hue) 72% 70%);
+  color: hsl(var(--seed-hue) 64% 74%);
 }
 .dark .stat-c2 {
-  color: hsl(calc(var(--seed-hue) + 26) 64% 73%);
+  color: hsl(calc(var(--seed-hue) + 12) 52% 76%);
 }
 .dark .stat-c3 {
-  color: hsl(calc(var(--seed-hue) - 22) 62% 74%);
+  color: hsl(calc(var(--seed-hue) - 8) 56% 73%);
 }
 .dark .stat-c4 {
-  color: hsl(calc(var(--seed-hue) + 50) 58% 70%);
+  color: hsl(calc(var(--seed-hue) + 20) 46% 78%);
 }
 
-/* 渐变环：种子色 conic，慢速旋转 */
+/* 渐变环：种子同族双色 conic，慢速旋转 */
 .ring-spin {
   background: conic-gradient(
     from 0deg,
-    hsl(var(--seed-hue) 80% 62%),
-    hsl(calc(var(--seed-hue) + 70) 72% 68%),
-    hsl(calc(var(--seed-hue) - 45) 78% 60%),
-    hsl(var(--seed-hue) 80% 62%)
+    hsl(var(--seed-hue) 58% 60%),
+    hsl(calc(var(--seed-hue) + 20) 50% 68%),
+    hsl(calc(var(--seed-hue) - 14) 54% 62%),
+    hsl(var(--seed-hue) 58% 60%)
   );
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -642,6 +780,83 @@
 }
 
 /* =========================================================
+   展柜轮播 · 青布函套
+   =========================================================
+   深靛布面书衣裹纸页：织纹压底，指针高光如绸面反光，
+   翻页时一道斜光扫过函套，页码按印章盖落。
+   ========================================================= */
+/* 布面织纹：两向 1px 亮线 3px 周期，压在深靛底色上 */
+.cloth-weave {
+  background-image: repeating-linear-gradient(
+      0deg,
+      rgb(255 255 255 / 0.028) 0 1px,
+      transparent 1px 3px
+    ),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.02) 0 1px, transparent 1px 3px);
+}
+
+/* 绸面反光：位置由 --mx/--my 驱动（JS 随指针写入），随 hover 淡入淡出 */
+.cloth-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-out);
+  background: radial-gradient(
+    34rem 21rem at var(--mx, 50%) var(--my, 24%),
+    rgb(255 255 255 / 0.09),
+    transparent 64%
+  );
+}
+.group:hover > .cloth-sheen {
+  opacity: 1;
+}
+
+/* 翻页光带：换页时一道斜光扫过布面（元素按 key 重挂即重放） */
+@keyframes case-sheen-pass {
+  from {
+    transform: translateX(-140%) skewX(-14deg);
+  }
+  to {
+    transform: translateX(320%) skewX(-14deg);
+  }
+}
+.case-sheen-pass {
+  position: absolute;
+  inset: -14% auto -14% 0;
+  width: 30%;
+  z-index: 41;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .case-sheen-pass {
+    animation: case-sheen-pass 950ms var(--ease-out) both;
+  }
+}
+/* 减动效下光带不播扫，静态元素会驻留成一条亮痕，整个藏掉 */
+@media (prefers-reduced-motion: reduce) {
+  .case-sheen-pass {
+    display: none;
+  }
+}
+
+/* 换页级联：正文各行 fade-up 错峰浮现（delay 内联）；页码按印章盖落 */
+.case-rise {
+  animation: fade-up 0.55s var(--ease-out) both;
+}
+.case-stamp {
+  animation: stamp-in 0.5s var(--ease-out) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .case-rise,
+  .case-stamp {
+    animation: none;
+  }
+}
+
+/* =========================================================
    MaskedHeading — 文字蒙版填充（名字以照片/流光为墨）
    ========================================================= */
 .masked-text {
@@ -649,25 +864,33 @@
   -webkit-background-clip: text;
   color: transparent;
   -webkit-text-fill-color: transparent;
+  /* 照片填充上叠一层淡墨罩（亮色 14%，暗色免罩），白底照片不再把名字洗白 */
+  background-image: linear-gradient(
+    hsl(27 26 23 / var(--masked-dim, 0.14)),
+    hsl(27 26 23 / var(--masked-dim, 0.14))
+  ), var(--masked-fill, none);
   /* 柔投影把填充字从浅色卡面托出 */
   filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.22));
+}
+.dark .masked-text {
+  --masked-dim: 0;
 }
 /* 老浏览器兜底：不支持文字裁切则实色显示 */
 @supports not ((-webkit-background-clip: text) or (background-clip: text)) {
   .masked-text {
-    color: hsl(var(--foreground));
+    color: rgb(var(--foreground));
     -webkit-text-fill-color: currentColor;
     background-image: none;
   }
 }
-/* 无照片兜底：种子色流光缓慢流动 */
+/* 无照片兜底：种子色流光缓慢流动（同族微渐变） */
 .masked-gradient {
   background-image: linear-gradient(
     110deg,
-    hsl(var(--seed-hue) 68% 42%),
-    hsl(calc(var(--seed-hue) + 45) 66% 55%),
-    hsl(calc(var(--seed-hue) - 35) 70% 48%),
-    hsl(var(--seed-hue) 68% 42%)
+    hsl(var(--seed-hue) 58% 42%),
+    hsl(calc(var(--seed-hue) + 16) 52% 54%),
+    hsl(calc(var(--seed-hue) - 10) 56% 46%),
+    hsl(var(--seed-hue) 58% 42%)
   );
   background-size: 260% 100%;
   background-position: 0% 50%;
@@ -700,6 +923,207 @@
   }
 }
 
+/* —— 最近文章卡牌堆：顶卡抽走飞出（方向仅作动效） —— */
+@keyframes deck-exit-right {
+  to {
+    transform: translate(130%, -20px) rotate(10deg);
+    opacity: 0;
+  }
+}
+@keyframes deck-exit-left {
+  to {
+    transform: translate(-130%, -20px) rotate(-10deg);
+    opacity: 0;
+  }
+}
+.deck-exit-right {
+  animation: deck-exit-right 380ms var(--ease-out) both;
+}
+.deck-exit-left {
+  animation: deck-exit-left 380ms var(--ease-out) both;
+}
+
+/* —— 影像环廊：主片呼吸变焦（Ken Burns）/ 图注随换片升入 —— */
+@keyframes photo-breathe {
+  from {
+    transform: scale(1.01);
+  }
+  to {
+    transform: scale(1.045);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .photo-breathe {
+    animation: photo-breathe 9s var(--ease-out) infinite alternate;
+  }
+  .caption-rise {
+    animation: fade-up var(--dur-slow) var(--ease-out) both;
+  }
+}
+
+/* —— 暗房灯箱（影像环廊点开显影）：帧体由 FLIP 内联驱动，
+   此处只管 UI 错峰升入。fill 用 backwards：动画结束后释放 transform，
+   不与箭头的 hover 位移 / 关闭钮的 hover 旋转打架 —— */
+@keyframes lb-ui-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(5px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lb-ui-rise {
+    animation: lb-ui-rise 620ms var(--ease-out) backwards;
+  }
+}
+.lb-frame {
+  will-change: transform, filter;
+  touch-action: pan-y;
+}
+.lb-img {
+  -webkit-user-drag: none;
+}
+
+/* —— 暗房腔体：渐晕收边 / 顶光托底 / 浮尘粒场（装饰层，均不接指针） —— */
+.lb-vignette {
+  background: radial-gradient(
+    120% 92% at 50% 46%,
+    transparent 42%,
+    rgb(15 14 18 / 0.55) 100%
+  );
+}
+.lb-stage {
+  background: radial-gradient(
+    46% 40% at 50% 46%,
+    rgb(255 255 255 / 0.045),
+    transparent 72%
+  );
+}
+.lb-dust {
+  position: absolute;
+  inset: -12%;
+  opacity: 0.14;
+  background-repeat: repeat;
+  background-size: 420px 360px;
+}
+.lb-dust-a {
+  background-image:
+    radial-gradient(1px 1px at 12% 24%, rgb(255 255 255 / 0.9) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 64% 12%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 38% 58%, rgb(255 255 255 / 0.8) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 86% 44%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 82%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 74% 74%, rgb(255 255 255 / 0.6) 50%, transparent 51%);
+}
+.lb-dust-b {
+  background-image:
+    radial-gradient(1px 1px at 30% 14%, rgb(255 255 255 / 0.6) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 52% 38%, rgb(255 255 255 / 0.5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 8% 52%, rgb(255 255 255 / 0.8) 50%, transparent 51%),
+    radial-gradient(1px 1px at 92% 84%, rgb(255 255 255 / 0.6) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 44% 90%, rgb(255 255 255 / 0.5) 50%, transparent 51%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lb-dust-a {
+    animation: lb-drift-a 64s ease-in-out infinite alternate;
+  }
+  .lb-dust-b {
+    animation: lb-drift-b 89s ease-in-out infinite alternate;
+  }
+}
+@keyframes lb-drift-a {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-46px, 30px, 0);
+  }
+}
+@keyframes lb-drift-b {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(38px, -42px, 0);
+  }
+}
+
+/* —— 取景器刻记：四角准括（向内锁定）+ 边缘刻度微线 —— */
+.lb-bracket {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: rgb(255 255 255 / 0.28);
+}
+.lb-tick {
+  position: absolute;
+  background: rgb(255 255 255 / 0.22);
+}
+@keyframes lb-bracket-in {
+  from {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+@keyframes lb-tick-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lb-bracket-in {
+    animation: lb-bracket-in 560ms var(--ease-out) backwards;
+  }
+  .lb-tick-in {
+    animation: lb-tick-in 700ms var(--ease-out) backwards;
+  }
+}
+
+/* —— 显影扫描：一道亮线自上而下掠过（translateY 占自高 16%，650% 恰好全出框） —— */
+.lb-scan-beam {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 16%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(255 255 255 / 0.08) 78%,
+    rgb(255 255 255 / 0.5) 98%,
+    transparent
+  );
+  border-bottom: 1px solid rgb(255 255 255 / 0.45);
+  box-shadow: 0 0 18px rgb(255 255 255 / 0.16);
+  animation: lb-scan 980ms var(--ease-out) 0.1s both;
+}
+@keyframes lb-scan {
+  0% {
+    transform: translateY(-110%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  84% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(650%);
+    opacity: 0;
+  }
+}
+
+/* —— 玻璃眩光：跟随指针的柔光（--lb-mx / --lb-my 由帧体写入） —— */
+.lb-sheen {
+  background: radial-gradient(
+    42% 34% at var(--lb-mx, 50%) var(--lb-my, 40%),
+    rgb(255 255 255 / 0.16),
+    transparent 72%
+  );
+  mix-blend-mode: soft-light;
+}
+
 /* 播放器等响条 */
 @keyframes eq-bar {
   0%,
@@ -718,6 +1142,224 @@
     animation-timeline: view();
     animation-range: entry 0% entry 30%;
   }
+}
+
+/* —— 归档年谱：条目升入（--rise-i 级联延迟）/ 检线横出 / 脊柱纵出 —— */
+@keyframes arch-rule-draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes arch-spine-draw {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .arch-rise {
+    animation: fade-up var(--dur-slow) var(--ease-out) both;
+    animation-delay: calc(min(var(--rise-i, 0), 12) * 55ms);
+  }
+  .arch-rule {
+    animation: arch-rule-draw 900ms var(--ease-out) 180ms both;
+  }
+  .arch-spine {
+    animation: arch-spine-draw 900ms var(--ease-out) 260ms both;
+  }
+  /* —— 项目手札：印随条目级联盖下（延迟对齐 arch-rise，backwards 在等延时期间隐身，
+     动画结束即释放 transform，不碍悬停过渡） —— */
+  .proj-stamp {
+    animation: stamp-in var(--dur-slow) var(--ease-out) backwards;
+    animation-delay: calc(min(var(--rise-i, 0), 12) * 55ms + 200ms);
+  }
+  /* —— 标签目录：目次引导线随条目级联横出（行先浮现，线随后画出） —— */
+  .tag-leader {
+    animation: arch-rule-draw 700ms var(--ease-out) both;
+    animation-delay: calc(min(var(--rise-i, 0), 12) * 55ms + 120ms);
+  }
+}
+
+/* =========================================================
+   逝水笺 · 归档水墨长卷 — 河线晕开 / 笺纸歪斜 / 封面显影
+   ========================================================= */
+/* 河线：pathLength=1 + dasharray=1，由 view() scroll timeline 驱动
+   dashoffset：滚动时河向下游晕开（渐进增强——不支持或减动效则整条静显） */
+.river-line {
+  stroke: rgb(var(--foreground) / 0.2);
+}
+.dark .river-line {
+  stroke: rgb(var(--foreground) / 0.24);
+}
+@keyframes river-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .river-line {
+      animation: river-draw linear both;
+      animation-timeline: view();
+      /* 走到卷尾稍前就画满，末几笺不至于悬在无水处 */
+      animation-range: cover 0% cover 82%;
+    }
+  }
+}
+
+/* 笺纸态：微歪如随手贴上，触达摆正上浮（投影带墨色不纯黑） */
+.river-slip {
+  transform: rotate(var(--tilt, 0deg));
+  transition:
+    transform 320ms var(--ease-out),
+    box-shadow 320ms var(--ease-out);
+}
+.river-slip:hover,
+.river-slip:focus-within {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: 0 16px 36px rgb(var(--foreground) / 0.09);
+}
+.dark .river-slip:hover,
+.dark .river-slip:focus-within {
+  box-shadow: 0 16px 36px rgb(0 0 0 / 0.4);
+}
+
+/* 封面显影：淡墨未显 → 触达成彩（与暗房灯箱同源的显影隐喻） */
+.river-cover-img {
+  filter: grayscale(1) sepia(0.14) contrast(0.94);
+  opacity: 0.55;
+  transition:
+    filter 700ms var(--ease-out),
+    opacity 700ms var(--ease-out);
+}
+.river-slip:hover .river-cover-img,
+.river-slip:focus-within .river-cover-img {
+  filter: none;
+  opacity: 1;
+}
+
+/* =========================================================
+   列表科技墨感 — 聚光随指尖 / 条目由虚化实 / 引导线流光
+   全站列表通用（标签 / 归档 / 杂谈 / 说说 / 项目 / 友链）。
+   --spot-* 由 Spotlight 客户端组件直写，不经 state；reduced-motion 全数退静。
+   ========================================================= */
+/* 聚光：radial 群青光斑跟随指针，键盘聚焦时居中点亮（挂在任何 .spot-row 表面） */
+.spot-row {
+  position: relative;
+  isolation: isolate;
+}
+.spot-row::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--spot-o, 0);
+  transition: opacity var(--dur-base) var(--ease-out);
+  background: radial-gradient(
+    220px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    hsl(var(--primary) / 0.1),
+    transparent 65%
+  );
+}
+/* 条目升入：比 fade-up 多一层「由虚化实」（暗房显影） */
+@keyframes ink-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ink-rise {
+    animation: ink-rise 600ms var(--ease-out) both;
+    animation-delay: calc(min(var(--rise-i, 0), 12) * 55ms);
+  }
+}
+/* 引导线流光：hover 一道墨光自名奔向篇数（一次性脉冲，不循环） */
+@media (prefers-reduced-motion: no-preference) {
+  .spot-row:hover .tag-leader::after,
+  .spot-row:focus-visible .tag-leader::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 300%;
+    pointer-events: none;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--primary) / 0.9),
+      transparent
+    );
+    background-size: 33.3% 100%;
+    background-repeat: no-repeat;
+    background-position: center;
+    animation: tag-flow 750ms var(--ease-out) 1 both;
+  }
+}
+@keyframes tag-flow {
+  from {
+    transform: translateX(-105%);
+  }
+  to {
+    transform: translateX(34%);
+  }
+}
+
+/* —— 说说 · 盖赞印：压下 → 定一拍 → 墨隐（落款只留朱红「已赞」） —— */
+@keyframes stamp-ephemeral {
+  0% {
+    opacity: 0;
+    transform: scale(1.22) rotate(-9deg);
+  }
+  14% {
+    opacity: 0.94;
+    transform: scale(0.96) rotate(1.5deg);
+  }
+  26% {
+    opacity: 0.94;
+    transform: scale(1) rotate(0deg);
+  }
+  72% {
+    opacity: 0.94;
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.03) rotate(0deg);
+  }
+}
+.stamp-ephemeral {
+  animation: stamp-ephemeral 1150ms var(--ease-out) both;
+}
+@keyframes count-pop {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.count-pop {
+  animation: count-pop var(--dur-base) var(--ease-out) both;
 }
 
 /* —— 入场动画工具类 —— */
@@ -797,6 +1439,100 @@
 }
 
 /* =========================================================
+   关于页 · HUD 档案面板 — 四角准星括 / 坐标纸底纹 / 显影扫描
+   群青准星与底纹都从 token 派生，纸墨双态自适应，无饱和霓虹。
+   ========================================================= */
+/* 四角准星括：只取左上 / 右下两角，hover 时收紧提亮 */
+.hud-panel::before,
+.hud-panel::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  transition: border-color var(--dur-base) var(--ease-out);
+}
+.hud-panel::before {
+  top: -5px;
+  left: -5px;
+  border-top: 1px solid hsl(var(--primary) / 0.5);
+  border-left: 1px solid hsl(var(--primary) / 0.5);
+}
+.hud-panel::after {
+  bottom: -5px;
+  right: -5px;
+  border-bottom: 1px solid hsl(var(--primary) / 0.5);
+  border-right: 1px solid hsl(var(--primary) / 0.5);
+}
+.hud-panel:hover::before,
+.hud-panel:hover::after {
+  border-color: hsl(var(--primary) / 0.9);
+}
+
+/* 坐标纸底纹：前景色极淡方格，纵向渐隐收边（随 .hud-panel 圆角） */
+.hud-grid {
+  border-radius: inherit;
+  background-image:
+    linear-gradient(rgb(var(--foreground) / 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--foreground) / 0.032) 1px, transparent 1px);
+  background-size: 26px 26px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / 0.4));
+  mask-image: linear-gradient(to bottom, #000 30%, rgb(0 0 0 / 0.4));
+}
+
+/* 显影扫描：面板入场一道群青亮线自上而下掠过（仅一次，clip 在面板内） */
+.hud-scan-clip {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.hud-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 20%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    hsl(var(--primary) / 0.05) 72%,
+    hsl(var(--primary) / 0.3) 98%,
+    transparent
+  );
+  border-bottom: 1px solid hsl(var(--primary) / 0.4);
+}
+@keyframes hud-scan-pass {
+  0% {
+    transform: translateY(-110%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(560%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud-scan {
+    animation: hud-scan-pass 1.7s var(--ease-out) 0.2s both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-scan {
+    display: none;
+  }
+}
+
+/* =========================================================
    滚动条
    ========================================================= */
 .scrollbar-none {
@@ -814,11 +1550,11 @@
 
 ::-webkit-scrollbar-thumb {
   @apply rounded-full;
-  background: hsl(var(--muted-foreground) / 0.35);
+  background: rgb(var(--muted-foreground) / 0.35);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.55);
+  background: rgb(var(--muted-foreground) / 0.55);
 }
 
 ::-webkit-scrollbar-track {

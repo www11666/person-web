@@ -36,7 +36,10 @@ export async function POST(request: NextRequest) {
     const parsed = trackSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
-    const max = await prisma.track.aggregate({ _max: { sortOrder: true } });
+    const max = await prisma.track.aggregate({
+      _max: { sortOrder: true },
+      where: { userId: session.user.id },
+    });
     const sortOrder = (max._max.sortOrder ?? -1) + 1;
 
     const track = await prisma.track.create({
