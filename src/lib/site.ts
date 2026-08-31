@@ -80,7 +80,7 @@ export async function getSiteGoals(userId: string) {
   return prisma.goal.findMany({
     where: { userId },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    select: { id: true, title: true, detail: true, progress: true, done: true },
+    select: { id: true, title: true, detail: true, progress: true, done: true, targetDate: true },
   });
 }
 
@@ -88,6 +88,9 @@ export async function getSiteGoals(userId: string) {
 export async function getSiteMilestones(userId: string) {
   return prisma.milestone.findMany({
     where: { userId },
-    select: { id: true, title: true, date: true, yearly: true },
+    select: {
+      id: true, title: true, date: true, yearly: true,
+      goal: { select: { title: true, progress: true, done: true } },
+    },
   });
 }

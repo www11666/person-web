@@ -76,9 +76,23 @@ describe("buildMonthGrid", () => {
     const list = [ms("a", 2026, 9, 10)];
     const grid = buildMonthGrid(2026, 9, new Date(2026, 8, 15), list);
     const hit = grid.find((c) => c.date.getTime() === new Date(2026, 8, 10).getTime());
-    expect(hit?.milestones).toHaveLength(1);
-    expect(hit?.milestones[0].id).toBe("a");
-    expect(grid.filter((c) => c.milestones.length > 0)).toHaveLength(1);
+    expect(hit?.items.some((i) => i.kind === "milestone")).toBe(true);
+    expect(hit?.items.map((i) => i.id)).toEqual(["a"]);
+    expect(grid.filter((c) => c.items.length > 0)).toHaveLength(1);
+  });
+
+  it("截止日落格：传入 deadlines 后对应格 items 含 kind:\"deadline\"", () => {
+    const deadlines: DeadlineGoal[] = [
+      { id: "g1", title: "英语六级", progress: 35, done: false, targetDate: new Date(2026, 11, 14) },
+    ];
+    const grid = buildMonthGrid(2026, 12, new Date(2026, 11, 1), [], deadlines);
+    const hit = grid.find((c) => c.date.getTime() === new Date(2026, 11, 14).getTime());
+    expect(hit?.items.some((i) => i.kind === "deadline")).toBe(true);
+    expect(hit?.items[0]).toMatchObject({ kind: "deadline", id: "g1", title: "英语六级" });
+    // 不传 deadlines（默认 []）时同格无事项：旧调用方无痛
+    const plain = buildMonthGrid(2026, 12, new Date(2026, 11, 1), []);
+    const plainHit = plain.find((c) => c.date.getTime() === new Date(2026, 11, 14).getTime());
+    expect(plainHit?.items).toHaveLength(0);
   });
 });
 

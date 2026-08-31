@@ -13,11 +13,15 @@ export interface GoalView {
  * 关于页目标面板（HUD 壳，服务端直出无 JS）：未完成按后台排序在前，
  * 完成沉底划线置灰；细进度条走种子墨色；hover 仅准星收紧 + 行底色微染。
  */
+// today / onFocusDate 为联动透传占位（Task 7 消费），本任务仅声明不取用，
+// 解构会触发 no-unused-vars，故留在类型签名上
 export function GoalsCard({
   goals,
   className,
 }: {
   goals: GoalView[];
+  today?: string;
+  onFocusDate?: (date: Date) => void;
   className?: string;
 }) {
   const doneCount = goals.filter((g) => g.done).length;

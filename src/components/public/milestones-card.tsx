@@ -8,11 +8,14 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
  * 关于页重要日期面板（HUD 壳，服务端直出）：按「即将到来」临近排序，
  * 每年重复项跨年自动续期，过期单次自动隐去；今天到期以主题色点亮。
  */
+// onFocusDate 为联动透传占位（Task 8 消费），本任务仅声明不取用，
+// 解构会触发 no-unused-vars，故留在类型签名上
 export function MilestonesCard({
   rows,
   className,
 }: {
   rows: UpcomingMilestone[];
+  onFocusDate?: (date: Date) => void;
   className?: string;
 }) {
   return (

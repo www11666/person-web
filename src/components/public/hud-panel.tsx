@@ -48,7 +48,7 @@ export function HudPanel({
         <p className="truncate font-mono text-[10px] tracking-[0.24em] text-muted-foreground/80">
           <span className="text-primary/90">{index}</span>
           <span aria-hidden="true" className="mx-1.5 text-muted-foreground/40">
-            //
+            {"//"}
           </span>
           {en}
         </p>

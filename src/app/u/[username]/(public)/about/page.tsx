@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSiteUser, getSiteGoals, getSiteMilestones } from "@/lib/site";
-import { upcomingMilestones, type CalendarMilestone } from "@/lib/calendar";
+import { upcomingMilestones, type CalendarMilestone, type DeadlineGoal } from "@/lib/calendar";
 import { ProfileCard } from "@/components/public/profile-card";
 import ElectricBorder from "@/components/public/electric-border";
-import { MiniCalendar } from "@/components/public/mini-calendar";
-import { MilestonesCard } from "@/components/public/milestones-card";
-import { GoalsCard } from "@/components/public/goals-card";
+import { LifeDashboard } from "@/components/public/life-dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -35,8 +33,18 @@ export default async function AboutPage({ params }: { params: { username: string
     title: m.title,
     date: m.date,
     yearly: m.yearly,
+    goal: m.goal ?? null,
   }));
   const upcoming = upcomingMilestones(calendarMilestones, now);
+  const deadlines: DeadlineGoal[] = goals
+    .filter((g) => g.targetDate != null)
+    .map((g) => ({
+      id: g.id,
+      title: g.title,
+      progress: g.progress,
+      done: g.done,
+      targetDate: g.targetDate as Date,
+    }));
 
   return (
     <div className="flex flex-col gap-8 lg:gap-10">
@@ -45,7 +53,7 @@ export default async function AboutPage({ params }: { params: { username: string
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
           <div>
             <p className="font-mono text-[10px] tracking-[0.32em] text-primary/90">
-              /// ABOUT — IDENTITY_INDEX
+              {"/// ABOUT — IDENTITY_INDEX"}
             </p>
             <h1 className="mt-2.5 flex flex-wrap items-baseline gap-x-4 font-display text-3xl font-medium tracking-tight sm:text-4xl">
               关于
@@ -95,19 +103,14 @@ export default async function AboutPage({ params }: { params: { username: string
         )}
       </div>
 
-      {/* —— 二排：日历 · 目标 · 重要日期 三块仪表面板 —— */}
-      <div className="grid items-stretch gap-6 md:grid-cols-2 lg:gap-8 xl:grid-cols-[minmax(290px,330px)_minmax(0,1fr)_minmax(290px,330px)]">
-        <MiniCalendar
-          milestones={calendarMilestones}
-          today={today}
-          className="animate-fade-up stagger-3"
-        />
-        <GoalsCard goals={goals} className="animate-fade-up stagger-4" />
-        <MilestonesCard
-          rows={upcoming}
-          className="animate-fade-up stagger-5 md:col-span-2 xl:col-span-1"
-        />
-      </div>
+      {/* —— 二排：日历 · 目标 · 重要日期 联动仪表面板 —— */}
+      <LifeDashboard
+        milestones={calendarMilestones}
+        deadlines={deadlines}
+        goals={goals}
+        upcoming={upcoming}
+        today={today}
+      />
     </div>
   );
 }

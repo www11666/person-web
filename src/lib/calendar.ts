@@ -26,7 +26,8 @@ export interface MonthCell {
   /** 是否属于目标月份（补位格为 false，渲染时降透明度） */
   inMonth: boolean;
   isToday: boolean;
-  milestones: CalendarMilestone[];
+  /** 当日命中的全部事项（纪念日 ● / 目标截止 ◆） */
+  items: CalendarItem[];
 }
 
 /** 网格固定 6 行 × 7 列：翻月时卡片高度不跳动 */
@@ -153,7 +154,8 @@ export function buildMonthGrid(
   year: number,
   month: number,
   today: Date,
-  milestones: CalendarMilestone[]
+  milestones: CalendarMilestone[],
+  deadlines: DeadlineGoal[] = []
 ): MonthCell[] {
   const first = new Date(year, month - 1, 1);
   const lead = (first.getDay() + 6) % 7; // 周日=0 → 周一=0
@@ -166,7 +168,7 @@ export function buildMonthGrid(
       date,
       inMonth: date.getMonth() === month - 1,
       isToday: sameDay(date, today),
-      milestones: milestonesOn(milestones, date),
+      items: dayItems(milestones, deadlines, date, today),
     });
   }
   return cells;
