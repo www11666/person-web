@@ -1,13 +1,21 @@
 /**
  * 日历纯函数单测：月网格生成（周一起始、固定 42 格）、纪念日匹配（yearly 跨年）、当月日期清单。
  * 所有期望值均按本地时间手工推算（如 2026-09-01 为周二、2027-02-01 为周一）。
+ * 末尾一节为「日历事项」统一模型的单测（YMD 助手 + dayItems + deadlineStatus）。
  */
 import {
   buildMonthGrid,
   milestonesOn,
   upcomingMilestones,
   nextOccurrence,
+  dayItems,
+  deadlineStatus,
+  parseYMD,
+  toYMD,
+  startOfDay,
+  diffDays,
   type CalendarMilestone,
+  type DeadlineGoal,
 } from "./calendar";
 
 /** 固定基准「今天」：2026-08-31（周一） */
@@ -158,5 +166,95 @@ describe("upcomingMilestones", () => {
 
   it("全部过期单次 → 空数组", () => {
     expect(upcomingMilestones([ms("old", 2026, 7, 1, false)], TODAY)).toEqual([]);
+  });
+});
+
+/* ============================================================================
+ * 「日历事项」统一模型（Task 2 追加）：YMD 助手 + dayItems + deadlineStatus
+ * 命名说明：上方已占用 TODAY 与 ms（工厂函数），故本节的 brief 同名量更名
+ * 为 YMD_TODAY / msList，测试逻辑与期望值不变。
+ * ========================================================================== */
+
+/** 基准「今天」：2026-08-31，经 parseYMD 解析（与上方 TODAY 同日） */
+const YMD_TODAY = parseYMD("2026-08-31");
+
+const msList: CalendarMilestone[] = [
+  // 每年 09-12（存 2000 年验证跨年匹配）
+  { id: "m1", title: "生日", date: new Date(2000, 8, 12), yearly: true },
+  // 单次 2026-09-28，挂靠目标
+  {
+    id: "m2", title: "项目答辩", date: new Date(2026, 8, 28), yearly: false,
+    goal: { title: "完成毕业设计", progress: 60, done: false },
+  },
+  // 已过期单次
+  { id: "m3", title: "旧日程", date: new Date(2026, 0, 1), yearly: false },
+];
+
+const dl: DeadlineGoal[] = [
+  { id: "g1", title: "英语六级", progress: 35, done: false, targetDate: new Date(2026, 11, 14) },
+  { id: "g2", title: "晨跑", progress: 100, done: true, targetDate: new Date(2026, 7, 31) },
+];
+
+describe("YMD 助手", () => {
+  it("parseYMD/toYMD 本地零点往返一致，个位月日补零", () => {
+    const d = parseYMD("2026-08-31");
+    expect(d).toEqual(new Date(2026, 7, 31));
+    expect(toYMD(d)).toBe("2026-08-31");
+    expect(toYMD(new Date(2026, 0, 5))).toBe("2026-01-05");
+  });
+
+  it("startOfDay 抹去时分秒；diffDays 按零点相减，负 = 过去", () => {
+    const noon = new Date(2026, 7, 31, 15, 30);
+    expect(startOfDay(noon)).toEqual(new Date(2026, 7, 31));
+    expect(diffDays(parseYMD("2026-09-03"), noon)).toBe(3);
+    expect(diffDays(parseYMD("2026-08-28"), noon)).toBe(-3);
+    expect(diffDays(noon, noon)).toBe(0);
+  });
+});
+
+describe("dayItems", () => {
+  test("yearly 跨年命中", () => {
+    const items = dayItems(msList, [], new Date(2027, 8, 12), parseYMD("2027-08-31"));
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "milestone", id: "m1", title: "生日" });
+  });
+
+  test("单次精确命中并透传挂靠目标；过期单次不出现", () => {
+    const hit = dayItems(msList, [], new Date(2026, 8, 28), YMD_TODAY);
+    expect(hit).toHaveLength(1);
+    expect(hit[0]).toMatchObject({
+      kind: "milestone", id: "m2",
+      goal: { title: "完成毕业设计", progress: 60 },
+    });
+    expect(dayItems(msList, [], new Date(2026, 0, 1), YMD_TODAY)).toHaveLength(0);
+  });
+
+  test("截止日同日命中，已完成也返回（日历是记录）；逾期标记相对 today", () => {
+    const items = dayItems([], dl, new Date(2026, 7, 31), YMD_TODAY);
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ kind: "deadline", id: "g2", done: true, overdue: false });
+    const past = dayItems(
+      [],
+      [{ id: "x", title: "迟了", progress: 0, done: false, targetDate: new Date(2026, 7, 31) }],
+      new Date(2026, 7, 31),
+      parseYMD("2026-09-30")
+    );
+    expect(past[0]).toMatchObject({ kind: "deadline", overdue: true });
+  });
+
+  test("无命中返回空", () => {
+    expect(dayItems(msList, dl, new Date(2026, 7, 15), YMD_TODAY)).toHaveLength(0);
+  });
+});
+
+describe("deadlineStatus", () => {
+  test.each([
+    [new Date(2026, 8, 3), false, "剩 3 天", "soon"],
+    [new Date(2026, 8, 28), false, "剩 28 天", "normal"],
+    [new Date(2026, 7, 31), false, "今天截止", "today"],
+    [new Date(2026, 7, 28), false, "逾期 3 天", "overdue"],
+    [new Date(2026, 7, 28), true, "完成", "done"],
+  ])("%p done=%p → %p / %p", (target, done, label, tone) => {
+    expect(deadlineStatus(target, YMD_TODAY, done)).toEqual({ label, tone });
   });
 });

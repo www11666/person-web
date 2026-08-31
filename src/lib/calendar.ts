@@ -3,12 +3,21 @@
  * 全部按本地时间运算，不依赖 DOM 与数据库，便于单测与前后端复用。
  */
 
+/** 挂靠目标快照（实时读取，非冗余存储） */
+export interface LinkedGoalInfo {
+  title: string;
+  progress: number;
+  done: boolean;
+}
+
 export interface CalendarMilestone {
   id: string;
   title: string;
   date: Date;
   /** 每年重复（生日/纪念日）；false 为单次日程（考试/截止） */
   yearly: boolean;
+  /** 挂靠的目标（详情条/时间流展示用）；未挂靠为 null */
+  goal?: LinkedGoalInfo | null;
 }
 
 /** 月网格单元：固定 42 格，含前后月补位 */
@@ -22,6 +31,91 @@ export interface MonthCell {
 
 /** 网格固定 6 行 × 7 列：翻月时卡片高度不跳动 */
 export const GRID_DAYS = 42;
+
+/** 目标截止输入（Goal 的展示子集，关于页联动用） */
+export interface DeadlineGoal {
+  id: string;
+  title: string;
+  progress: number;
+  done: boolean;
+  /** 截止日（本地零点） */
+  targetDate: Date;
+}
+
+/** 日历上的可点击事项 */
+export type CalendarItem =
+  | { kind: "milestone"; id: string; title: string; yearly: boolean; goal: LinkedGoalInfo | null }
+  | { kind: "deadline"; id: string; title: string; progress: number; done: boolean; overdue: boolean };
+
+/** "YYYY-MM-DD" → 本地零点 Date（服务端注入的 today 解析用） */
+export function parseYMD(s: string): Date {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** Date → "YYYY-MM-DD"（本地） */
+export function toYMD(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+/** 本地零点化 */
+export function startOfDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** 相差天数 a - b（按本地零点，负 = a 在过去） */
+export function diffDays(a: Date, b: Date): number {
+  return Math.round((startOfDay(a).getTime() - startOfDay(b).getTime()) / 86_400_000);
+}
+
+/** 某天命中的全部事项：纪念日跨年匹配；过期单次不出现（今天与未来照常）；
+    截止日精确同日（含已完成与已逾期，日历是记录），逾期标记相对 today */
+export function dayItems(
+  milestones: CalendarMilestone[],
+  deadlines: DeadlineGoal[],
+  date: Date,
+  today: Date
+): CalendarItem[] {
+  const items: CalendarItem[] = [];
+  for (const m of milestones) {
+    const hit = m.yearly
+      ? m.date.getMonth() === date.getMonth() && m.date.getDate() === date.getDate()
+      : diffDays(m.date, today) >= 0 && sameDay(m.date, date);
+    if (hit) {
+      items.push({ kind: "milestone", id: m.id, title: m.title, yearly: m.yearly, goal: m.goal ?? null });
+    }
+  }
+  for (const g of deadlines) {
+    if (sameDay(g.targetDate, date)) {
+      items.push({
+        kind: "deadline",
+        id: g.id,
+        title: g.title,
+        progress: g.progress,
+        done: g.done,
+        overdue: !g.done && diffDays(g.targetDate, today) < 0,
+      });
+    }
+  }
+  return items;
+}
+
+export type DeadlineTone = "normal" | "soon" | "today" | "overdue" | "done";
+
+/** 目标行右侧文案与色调：完成优先；未完成按剩余天数分档（≤3 天 soon，0 今天，负逾期） */
+export function deadlineStatus(
+  targetDate: Date,
+  today: Date,
+  done: boolean
+): { label: string; tone: DeadlineTone } {
+  if (done) return { label: "完成", tone: "done" };
+  const d = diffDays(targetDate, today);
+  if (d < 0) return { label: `逾期 ${-d} 天`, tone: "overdue" };
+  if (d === 0) return { label: "今天截止", tone: "today" };
+  if (d <= 3) return { label: `剩 ${d} 天`, tone: "soon" };
+  return { label: `剩 ${d} 天`, tone: "normal" };
+}
 
 /** 即将到来的日期行（重要日期卡渲染用） */
 export interface UpcomingMilestone {
