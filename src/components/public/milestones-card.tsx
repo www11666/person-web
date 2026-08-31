@@ -1,20 +1,21 @@
-import type { UpcomingMilestone } from "@/lib/calendar";
+"use client";
+
+import type { UpcomingItem } from "@/lib/calendar";
 import { cn } from "@/lib/utils";
 import { HudPanel } from "@/components/public/hud-panel";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /**
- * 关于页重要日期面板（HUD 壳，服务端直出）：按「即将到来」临近排序，
- * 每年重复项跨年自动续期，过期单次自动隐去；今天到期以主题色点亮。
+ * 关于页重要日期面板（HUD 壳）：统一时间流——纪念日 ● 与目标截止 ◆ 按临近合并，
+ * 逾期置顶标红；挂靠目标第二行缩进展示实时进度；每行可点击 → 日历跳月选中。
  */
-// onFocusDate 为联动透传占位（Task 8 消费），本任务仅声明不取用，
-// 解构会触发 no-unused-vars，故留在类型签名上
 export function MilestonesCard({
   rows,
+  onFocusDate,
   className,
 }: {
-  rows: UpcomingMilestone[];
+  rows: UpcomingItem[];
   onFocusDate?: (date: Date) => void;
   className?: string;
 }) {
@@ -33,32 +34,73 @@ export function MilestonesCard({
         </p>
       ) : (
         <ul className="flex flex-col">
-          {rows.map((m) => (
-            <li
-              key={m.id}
-              className="flex items-baseline gap-3 border-b border-border/40 py-2.5 last:border-b-0 dark:border-white/[0.04]"
-            >
-              <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-                {pad2(m.nextDate.getMonth() + 1)}.{pad2(m.nextDate.getDate())}
-              </span>
-              <span className="truncate text-sm leading-6">
-                {m.title}
-                {m.yearly && (
-                  <span className="ml-1.5 font-mono text-[10px] tracking-[0.14em] text-muted-foreground/60">
-                    每年
+          {rows.map((m) => {
+            const isDeadline = m.kind === "deadline";
+            const overdue = m.kind === "deadline" && m.overdue;
+            // 判别收窄提前算好：deadline 分支没有 goal/yearly，直接内联访问会 TS 报错
+            const goal = m.kind === "milestone" ? m.goal : null;
+            const yearly = m.kind === "milestone" && m.yearly;
+            const countLabel =
+              m.daysUntil === 0
+                ? isDeadline ? "今天截止" : "今天"
+                : m.daysUntil < 0
+                  ? `逾期 ${-m.daysUntil} 天`
+                  : isDeadline
+                    ? `剩 ${m.daysUntil} 天`
+                    : `${m.daysUntil} 天后`;
+            return (
+              <li key={`${m.kind}-${m.id}`}>
+                <button
+                  type="button"
+                  onClick={() => onFocusDate?.(m.nextDate)}
+                  title="在日历中查看"
+                  className="flex w-full items-baseline gap-3 border-b border-border/40 py-2.5 text-left transition-colors duration-200 last:border-b-0 hover:bg-accent/40 dark:border-white/[0.04]"
+                >
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                    {pad2(m.nextDate.getMonth() + 1)}.{pad2(m.nextDate.getDate())}
                   </span>
-                )}
-              </span>
-              <span
-                className={cn(
-                  "ml-auto shrink-0 font-mono text-[10px] tabular-nums tracking-[0.08em]",
-                  m.daysUntil === 0 ? "text-primary" : "text-muted-foreground/70"
-                )}
-              >
-                {m.daysUntil === 0 ? "今天" : `${m.daysUntil} 天后`}
-              </span>
-            </li>
-          ))}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "shrink-0 font-mono text-[9px] leading-none",
+                          overdue ? "text-destructive" : "text-primary"
+                        )}
+                      >
+                        {isDeadline ? "◆" : "●"}
+                      </span>
+                      <span className="truncate text-sm leading-6">
+                        {m.title}
+                        {yearly && (
+                          <span className="ml-1.5 font-mono text-[10px] tracking-[0.14em] text-muted-foreground/60">
+                            每年
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                    {goal && (
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground/80">
+                        ↳ {goal.title} · {goal.progress}%
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    className={cn(
+                      "shrink-0 font-mono text-[10px] tabular-nums tracking-[0.08em]",
+                      overdue
+                        ? "text-destructive"
+                        : m.daysUntil === 0
+                          ? "text-primary"
+                          : "text-muted-foreground/70"
+                    )}
+                  >
+                    {countLabel}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </HudPanel>

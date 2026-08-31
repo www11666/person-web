@@ -5,8 +5,6 @@
  */
 import {
   buildMonthGrid,
-  milestonesOn,
-  upcomingMilestones,
   nextOccurrence,
   dayItems,
   deadlineStatus,
@@ -96,32 +94,6 @@ describe("buildMonthGrid", () => {
   });
 });
 
-describe("milestonesOn", () => {
-  it("yearly 纪念日跨年命中同月同日", () => {
-    const list = [ms("birthday", 2020, 3, 15, true)];
-    expect(milestonesOn(list, new Date(2026, 2, 15))).toHaveLength(1);
-    expect(milestonesOn(list, new Date(2030, 2, 15))).toHaveLength(1);
-    expect(milestonesOn(list, new Date(2026, 2, 14))).toHaveLength(0);
-    expect(milestonesOn(list, new Date(2026, 3, 15))).toHaveLength(0);
-  });
-
-  it("非 yearly 单次日程仅精确命中当年当日", () => {
-    const list = [ms("exam", 2026, 3, 15, false)];
-    expect(milestonesOn(list, new Date(2026, 2, 15))).toHaveLength(1);
-    expect(milestonesOn(list, new Date(2030, 2, 15))).toHaveLength(0);
-  });
-
-  it("多条纪念日互不干扰", () => {
-    const list = [
-      ms("a", 2026, 9, 1, true),
-      ms("b", 2026, 9, 1, false),
-      ms("c", 2026, 9, 2, true),
-    ];
-    expect(milestonesOn(list, new Date(2026, 8, 1))).toHaveLength(2);
-    expect(milestonesOn(list, new Date(2026, 8, 2))).toHaveLength(1);
-  });
-});
-
 describe("nextOccurrence", () => {
   it("yearly：今年未过 → 取今年", () => {
     expect(nextOccurrence(new Date(2003, 8, 12), true, TODAY)).toEqual(new Date(2026, 8, 12));
@@ -144,43 +116,6 @@ describe("nextOccurrence", () => {
     expect(nextOccurrence(new Date(2026, 8, 3), false, TODAY)).toEqual(new Date(2026, 8, 3));
     expect(nextOccurrence(new Date(2026, 7, 1), false, TODAY)).toBeNull();
     expect(nextOccurrence(new Date(2026, 7, 31), false, TODAY)).toEqual(TODAY);
-  });
-});
-
-describe("upcomingMilestones", () => {
-  it("排除过期单次，按下次发生日升序，daysUntil 正确", () => {
-    const list = [
-      ms("sep12", 2003, 9, 12, true), // 每年生日 → 2026-09-12，12 天后
-      ms("past", 2026, 8, 1, false), // 已过期单次 → 排除
-      ms("sep3", 2026, 9, 3, false), // 3 天后
-      ms("mar15", 2000, 3, 15, true), // 明年 3-15
-    ];
-    const result = upcomingMilestones(list, TODAY);
-    expect(result.map((m) => m.id)).toEqual(["sep3", "sep12", "mar15"]);
-    expect(result[0].daysUntil).toBe(3);
-    expect(result[1].daysUntil).toBe(12);
-    expect(result[1].yearly).toBe(true);
-  });
-
-  it("今天到期 daysUntil 为 0", () => {
-    const result = upcomingMilestones([ms("now", 2001, 8, 31, true)], TODAY);
-    expect(result[0].daysUntil).toBe(0);
-    expect(result[0].nextDate).toEqual(TODAY);
-  });
-
-  it("limit 截断，默认 3", () => {
-    const list = [
-      ms("a", 2026, 9, 1, true),
-      ms("b", 2026, 9, 2, true),
-      ms("c", 2026, 9, 3, true),
-      ms("d", 2026, 9, 4, true),
-    ];
-    expect(upcomingMilestones(list, TODAY)).toHaveLength(3);
-    expect(upcomingMilestones(list, TODAY, 2).map((m) => m.id)).toEqual(["a", "b"]);
-  });
-
-  it("全部过期单次 → 空数组", () => {
-    expect(upcomingMilestones([ms("old", 2026, 7, 1, false)], TODAY)).toEqual([]);
   });
 });
 
@@ -244,7 +179,7 @@ describe("dayItems", () => {
   });
 
   // dayItems 是「某天全部事项」的日期查询，日历是记录：过期单次查其当日仍命中
-  // （过期剔除只属于时间流语义的 upcomingItems，已由上方 upcomingMilestones 用例覆盖）
+  // （过期剔除只属于时间流语义，由下方 upcomingItems 用例覆盖）
   test("过期单次也是记录：查其当日仍命中", () => {
     const items = dayItems(msList, [], new Date(2026, 0, 1), YMD_TODAY);
     expect(items).toHaveLength(1);

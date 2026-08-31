@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getSiteUser, getSiteGoals, getSiteMilestones } from "@/lib/site";
-import { upcomingMilestones, type CalendarMilestone, type DeadlineGoal } from "@/lib/calendar";
+import { upcomingItems, type CalendarMilestone, type DeadlineGoal } from "@/lib/calendar";
 import { ProfileCard } from "@/components/public/profile-card";
 import ElectricBorder from "@/components/public/electric-border";
 import { LifeDashboard } from "@/components/public/life-dashboard";
@@ -35,7 +35,6 @@ export default async function AboutPage({ params }: { params: { username: string
     yearly: m.yearly,
     goal: m.goal ?? null,
   }));
-  const upcoming = upcomingMilestones(calendarMilestones, now);
   const deadlines: DeadlineGoal[] = goals
     .filter((g) => g.targetDate != null)
     .map((g) => ({
@@ -45,6 +44,7 @@ export default async function AboutPage({ params }: { params: { username: string
       done: g.done,
       targetDate: g.targetDate as Date,
     }));
+  const upcoming = upcomingItems(calendarMilestones, deadlines, now, 5);
 
   return (
     <div className="flex flex-col gap-8 lg:gap-10">

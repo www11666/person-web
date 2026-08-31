@@ -5,7 +5,7 @@ import {
   toYMD,
   type CalendarMilestone,
   type DeadlineGoal,
-  type UpcomingMilestone,
+  type UpcomingItem,
 } from "@/lib/calendar";
 import { MiniCalendar } from "@/components/public/mini-calendar";
 import { GoalsCard, type GoalView } from "@/components/public/goals-card";
@@ -26,7 +26,7 @@ export function LifeDashboard({
   milestones: CalendarMilestone[];
   deadlines: DeadlineGoal[];
   goals: GoalView[];
-  upcoming: UpcomingMilestone[];
+  upcoming: UpcomingItem[];
   today: string;
 }) {
   const [ty, tm] = today.split("-").map(Number);
