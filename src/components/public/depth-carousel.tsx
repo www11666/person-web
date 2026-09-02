@@ -2,8 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { PhotoLightbox } from "@/components/public/photo-lightbox";
+import dynamic from "next/dynamic";
 import { cn } from "@/lib/utils";
+
+// 灯箱近 800 行，仅在点击图片时才挂载——按需加载，不进首屏 chunk
+const PhotoLightbox = dynamic(
+  () => import("@/components/public/photo-lightbox").then((m) => m.PhotoLightbox),
+  { ssr: false }
+);
 
 export interface DepthCarouselItem {
   image: string;
@@ -166,17 +172,30 @@ export function DepthCarousel({
   useEffect(
     () => () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (tiltMeasureRaf.current !== null) cancelAnimationFrame(tiltMeasureRaf.current);
     },
     []
   );
 
+  // 指针坐标先记账，同一帧只做一次 getBoundingClientRect（mousemove 高频触发）
+  const pendingTiltRef = useRef<{ x: number; y: number } | null>(null);
+  const tiltMeasureRaf = useRef<number | null>(null);
+
   const onMouseTilt = (e: React.MouseEvent) => {
     if (reducedMotion || dragRef.current || !containerRef.current) return;
-    const r = containerRef.current.getBoundingClientRect();
-    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
-    const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
-    tiltTarget.current = { x: -ny * 2.5, y: nx * 6 };
-    kickTilt();
+    pendingTiltRef.current = { x: e.clientX, y: e.clientY };
+    if (tiltMeasureRaf.current !== null) return;
+    tiltMeasureRaf.current = requestAnimationFrame(() => {
+      tiltMeasureRaf.current = null;
+      const pending = pendingTiltRef.current;
+      const el = containerRef.current;
+      if (!pending || !el) return;
+      const r = el.getBoundingClientRect();
+      const nx = ((pending.x - r.left) / r.width) * 2 - 1;
+      const ny = ((pending.y - r.top) / r.height) * 2 - 1;
+      tiltTarget.current = { x: -ny * 2.5, y: nx * 6 };
+      kickTilt();
+    });
   };
 
   // 容器感知：宽度变化时重算圆环几何（高度变化不回写宽度，不会成环）
@@ -261,24 +280,36 @@ export function DepthCarousel({
     return () => mq.removeEventListener("change", handler);
   }, []);
 
-  // autoplay
+  // autoplay：标签页隐藏 / 轮播滚出视口都停表（滚出视口仍每 3.5s 翻页是纯浪费）
+  const inViewRef = useRef(true);
   useEffect(() => {
     if (!autoplay || reducedMotion || len <= 1) return;
     const start = () => {
-      timerRef.current = setInterval(next, interval);
+      if (timerRef.current == null && inViewRef.current) {
+        timerRef.current = setInterval(next, interval);
+      }
+    };
+    const stop = () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     };
     start();
     const onVisibility = () => {
-      if (document.hidden) {
-        if (timerRef.current) clearInterval(timerRef.current);
-        timerRef.current = null;
-      } else {
-        start();
-      }
+      if (document.hidden) stop();
+      else start();
     };
+    const io = new IntersectionObserver(([entry]) => {
+      inViewRef.current = entry.isIntersecting;
+      if (entry.isIntersecting) start();
+      else stop();
+    });
+    if (containerRef.current) io.observe(containerRef.current);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+      stop();
+      io.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [autoplay, interval, next, reducedMotion, len]);
@@ -436,7 +467,6 @@ export function DepthCarousel({
                   src={item.image}
                   alt={item.alt}
                   fill
-                  unoptimized
                   sizes={`${cardWidth}px`}
                   className={cn(
                     "object-cover transition-transform duration-700 group-hover:scale-105",

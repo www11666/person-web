@@ -276,6 +276,11 @@ const ElectricBorder: React.FC<ElectricBorderProps> = ({
       ctx.stroke();
 
       if (schedule) {
+        // 滚出视口 / 标签页隐藏时停帧；恢复时由 maybeRestart 重新拉起
+        if (!inView || !pageVisible) {
+          animationRef.current = 0;
+          return;
+        }
         animationRef.current = requestAnimationFrame(drawElectricBorder);
       }
     };
@@ -293,12 +298,38 @@ const ElectricBorder: React.FC<ElectricBorderProps> = ({
       return () => resizeObserver.disconnect();
     }
 
+    // 动效门控：边框电弧是每帧数百采样点的噪声运算，不可见时是纯浪费
+    let inView = true;
+    let pageVisible = !document.hidden;
+
+    const maybeRestart = () => {
+      if (inView && pageVisible && !animationRef.current) {
+        // 重置帧时基，避免暂停期间累积出巨大 deltaTime 造成画面跳变
+        lastFrameTimeRef.current = performance.now();
+        animationRef.current = requestAnimationFrame(drawElectricBorder);
+      }
+    };
+
+    const intersectionObserver = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      if (inView) maybeRestart();
+    });
+    intersectionObserver.observe(container);
+
+    const onVisibility = () => {
+      pageVisible = !document.hidden;
+      if (pageVisible) maybeRestart();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
     animationRef.current = requestAnimationFrame(drawElectricBorder);
 
     return () => {
       if (animationRef.current) {
         cancelAnimationFrame(animationRef.current);
       }
+      intersectionObserver.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
       resizeObserver.disconnect();
     };
   }, [color, speed, chaos, borderRadius, octavedNoise, getRoundedRectPoint]);

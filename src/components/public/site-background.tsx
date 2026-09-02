@@ -117,6 +117,17 @@ export function SiteBackground({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
+  // reduced-motion：不挂载任何动态壁纸源（视频/iframe/GIF 画片），
+  // 而不是只靠 CSS 藏起来——否则视频照常全量缓冲播放、GIF 照常解码动画
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
   // 画片群素材（该场景下全部同屏）；全屏层素材各算一场
   const gifs = wallpapers.filter((w) => w.type === "gif");
   const scenes: Scene[] = [
@@ -173,7 +184,7 @@ export function SiteBackground({
   return (
     <>
       <InkWallpaper />
-      {motion?.type === "video" && (
+      {motion?.type === "video" && !reducedMotion && (
         <>
           <video
             key={motion.src}
@@ -184,7 +195,7 @@ export function SiteBackground({
             muted
             loop
             playsInline
-            preload="auto"
+            preload="metadata"
             aria-hidden="true"
             className="site-bg site-bg-enter site-bg-motion pointer-events-none"
           />
@@ -199,7 +210,7 @@ export function SiteBackground({
           )}
         </>
       )}
-      {motion?.type === "web" && (
+      {motion?.type === "web" && !reducedMotion && (
         <iframe
           key={motion.src}
           src={motion.src}
@@ -210,7 +221,7 @@ export function SiteBackground({
         />
       )}
       {scrim}
-      {scene?.kind === "gif-cluster" && (
+      {scene?.kind === "gif-cluster" && !reducedMotion && (
         // 小尺寸 GIF「画片群」：全部启用项一起上场（放大铺满必糊），
         // 每张独立随机落位散布页边，逐张淡入 + 浮动摇曳；
         // 顺序与落位每次出现都重新随机。

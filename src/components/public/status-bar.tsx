@@ -32,8 +32,30 @@ export function StatusBar({ latestPublishedAt }: { latestPublishedAt: string | n
 
   useEffect(() => {
     setNow(new Date());
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
+    // 标签页隐藏时停表：后台轮询每秒 setState 是纯浪费
+    let id: number | null = null;
+    const start = () => {
+      if (id == null) id = window.setInterval(() => setNow(new Date()), 1000);
+    };
+    const stop = () => {
+      if (id != null) {
+        window.clearInterval(id);
+        id = null;
+      }
+    };
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else {
+        setNow(new Date());
+        start();
+      }
+    };
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // 右侧时区优先取访客 IP 定位结果;查不到(内网/失败)则保持浏览器时区

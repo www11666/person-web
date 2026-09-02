@@ -36,6 +36,9 @@ export function GooeyNav({ items, className }: GooeyNavProps) {
   const particlesRef = useRef<Particle[]>([]);
   const animFrameRef = useRef<number>(0);
   const idCounter = useRef(0);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+  const canvasSizeRef = useRef({ w: 0, h: 0 });
+  const lastTimeRef = useRef(0);
 
   const [pill, setPill] = useState({ left: 0, width: 0 });
   const [ready, setReady] = useState(false);
@@ -97,9 +100,78 @@ export function GooeyNav({ items, className }: GooeyNavProps) {
     return () => window.removeEventListener("resize", measurePill);
   }, [measurePill]);
 
+  /* ---- 粒子动画循环：按需运行 ----
+     旧实现无条件 60fps 续帧 + 每帧读一次 getBoundingClientRect；
+     现在只在有活粒子时运行（emit 拉起、末颗粒子落地即停），
+     画布尺寸在 resize 时缓存进 ref，帧内零布局读取。 */
+  const loop = useCallback((now: number) => {
+    const ctx = ctxRef.current;
+    if (!ctx) {
+      animFrameRef.current = 0;
+      return;
+    }
+    const dt = Math.min((now - lastTimeRef.current) / 1000, 0.05);
+    lastTimeRef.current = now;
+
+    const { w, h } = canvasSizeRef.current;
+    ctx.clearRect(0, 0, w, h);
+
+    const particles = particlesRef.current;
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt / p.maxLife;
+      if (p.life <= 0) {
+        particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 2.5 * dt; // gravity
+      p.vx *= 0.98;
+
+      const alpha = p.life * 0.75;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+      ctx.fillStyle = `hsla(${p.hue}, 70%, 60%, ${alpha})`;
+      ctx.fill();
+    }
+
+    animFrameRef.current = particles.length > 0 ? requestAnimationFrame(loop) : 0;
+  }, []);
+
+  /* ---- 画布尺寸随容器（仅 resize 时读布局） ---- */
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctxRef.current = ctx;
+
+    const resize = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvasSizeRef.current = { w: rect.width, h: rect.height };
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    return () => {
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = 0;
+      ctxRef.current = null;
+      window.removeEventListener("resize", resize);
+    };
+  }, []);
+
   /* ---- 粒子发射 ---- */
   const emitParticles = useCallback(
     (x: number, y: number) => {
+      // reduced-motion：导航点击不喷粒子（指示线过渡本身已由 CSS 退静）
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
       const count = 15;
       for (let i = 0; i < count; i++) {
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.8;
@@ -116,64 +188,15 @@ export function GooeyNav({ items, className }: GooeyNavProps) {
           hue: 210 + Math.random() * 40,
         });
       }
-    },
-    []
-  );
 
-  /* ---- 粒子动画循环 ---- */
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    const resize = () => {
-      const dpr = window.devicePixelRatio || 1;
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.scale(dpr, dpr);
-    };
-    resize();
-    window.addEventListener("resize", resize);
-
-    let lastTime = performance.now();
-    const loop = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      const rect = canvas.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
-
-      const particles = particlesRef.current;
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.life -= dt / p.maxLife;
-        if (p.life <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 2.5 * dt; // gravity
-        p.vx *= 0.98;
-
-        const alpha = p.life * 0.75;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${p.hue}, 70%, 60%, ${alpha})`;
-        ctx.fill();
+      // 空闲时循环是停帧的，有粒子才拉起
+      if (!animFrameRef.current) {
+        lastTimeRef.current = performance.now();
+        animFrameRef.current = requestAnimationFrame(loop);
       }
-
-      animFrameRef.current = requestAnimationFrame(loop);
-    };
-    animFrameRef.current = requestAnimationFrame(loop);
-
-    return () => {
-      cancelAnimationFrame(animFrameRef.current);
-      window.removeEventListener("resize", resize);
-    };
-  }, []);
+    },
+    [loop]
+  );
 
   /* ---- 点击处理 ---- */
   const handleClick = useCallback(
