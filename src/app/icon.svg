@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <!-- 站标 favicon「墨芒」：印章落笔迸出的一滴墨——四芒星 + 卫点。
+       纸墨双态恒定（纸底 #F6F5F1），母色 = :root 兜底群青 hsl(228 62% 46%)。
+       位图 favicon.ico 由 .seal-tmp 流水线渲染自同一图案。 -->
+  <rect width="48" height="48" rx="10" fill="#F6F5F1"/>
+  <g transform="rotate(-10 24 24)">
+    <path d="M24 9.5 Q26.6 21.4 38.5 24 Q26.6 26.6 24 38.5 Q21.4 26.6 9.5 24 Q21.4 21.4 24 9.5 Z" fill="#2D4ABE"/>
+    <circle cx="35.5" cy="11.5" r="2.4" fill="#2D4ABE" fill-opacity=".55"/>
+  </g>
+</svg>

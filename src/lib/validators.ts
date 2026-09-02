@@ -9,6 +9,16 @@ const slugPattern = /^[a-z0-9\u4e00-\u9fa5]+(?:-[a-z0-9\u4e00-\u9fa5]+)*$/;
 const socialKeyPattern = /^[a-zA-Z][a-zA-Z0-9_-]{0,30}$/;
 const httpUrlPattern = /^https?:\/\/.+/i;
 
+/** 图形验证码字段（登录 / 注册共用） */
+const captchaFields = {
+  captchaId: z.string({ required_error: "验证码无效", invalid_type_error: "验证码无效" }).min(1, "验证码无效"),
+  captchaCode: z
+    .string({ required_error: "请输入验证码", invalid_type_error: "请输入验证码" })
+    .trim()
+    .min(1, "请输入验证码")
+    .max(8, "验证码过长"),
+};
+
 /** 登录表单 */
 export const loginSchema = z.object({
   username: z
@@ -19,6 +29,7 @@ export const loginSchema = z.object({
     .string({ required_error: "请输入密码", invalid_type_error: "请输入密码" })
     .min(1, "请输入密码")
     .max(100, "密码过长"),
+  ...captchaFields,
 });
 
 /** 注册表单 */
@@ -43,6 +54,7 @@ export const registerSchema = z
     confirmPassword: z
       .string({ required_error: "请再次输入密码", invalid_type_error: "请再次输入密码" })
       .min(1, "请再次输入密码"),
+    ...captchaFields,
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "两次输入的密码不一致",
@@ -93,8 +105,8 @@ export const tagSchema = z.object({
 
 /** 站点设置表单 */
 export const settingsSchema = z.object({
-  siteTitle: z.string().trim().min(1, "博客标题不能为空").max(100, "博客标题过长"),
-  siteDescription: z.string().trim().max(300, "博客描述过长"),
+  siteTitle: z.string().trim().min(1, "网站标题不能为空").max(100, "网站标题过长"),
+  siteDescription: z.string().trim().max(300, "网站描述过长"),
   authorName: z.string().trim().min(1, "作者姓名不能为空").max(50, "作者姓名过长"),
   authorBio: z.string().trim().max(500, "作者简介过长"),
   avatar: z.string().trim().max(500, "头像地址过长").optional().or(z.literal("")),

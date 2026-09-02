@@ -5,27 +5,30 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Lock, Mail, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { registerSchema } from "@/lib/validators";
+import { AuthField } from "@/components/public/auth-field";
+import { CaptchaField } from "@/components/public/captcha-field";
+import { useCaptcha } from "@/components/admin/use-captcha";
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 
 export function RegisterForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [errorSeq, setErrorSeq] = useState(0);
   const [loading, setLoading] = useState(false);
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { username: "", email: "", password: "", confirmPassword: "" },
+    defaultValues: { username: "", email: "", password: "", confirmPassword: "", captchaId: "", captchaCode: "" },
   });
+
+  const { captcha, refreshCaptcha } = useCaptcha(setValue);
 
   async function onSubmit(values: RegisterFormValues) {
     setLoading(true);
@@ -39,7 +42,10 @@ export function RegisterForm() {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
+        // 验证码一次即焚：任何失败都整组重签
+        void refreshCaptcha();
         setError(data.error ?? "注册失败，请稍后再试");
+        setErrorSeq((s) => s + 1);
         return;
       }
 
@@ -47,94 +53,108 @@ export function RegisterForm() {
       router.push("/login?registered=1");
       router.refresh();
     } catch {
+      void refreshCaptcha();
       setError("网络异常，请稍后再试");
+      setErrorSeq((s) => s + 1);
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="username">用户名</Label>
-        <div className="relative">
-          <UserRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="username"
-            placeholder="3-50 位字母、数字或下划线"
-            autoComplete="username"
-            className="pl-9"
-            {...register("username")}
-          />
-        </div>
-        {errors.username && (
-          <p className="text-xs text-destructive">{errors.username.message}</p>
-        )}
+    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
+      <div className="animate-fade-up auth-d4">
+        <AuthField
+          id="username"
+          label="用户名 · USERNAME"
+          placeholder="3-50 位字母、数字或下划线"
+          autoComplete="username"
+          error={errors.username?.message}
+          {...register("username")}
+        />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="email">邮箱</Label>
-        <div className="relative">
-          <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="email"
-            type="email"
-            placeholder="you@example.com"
-            autoComplete="email"
-            className="pl-9"
-            {...register("email")}
-          />
-        </div>
-        {errors.email && (
-          <p className="text-xs text-destructive">{errors.email.message}</p>
-        )}
+      <div className="animate-fade-up auth-d5">
+        <AuthField
+          id="email"
+          label="邮箱 · EMAIL"
+          type="email"
+          placeholder="you@example.com"
+          autoComplete="email"
+          error={errors.email?.message}
+          {...register("email")}
+        />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="password">密码</Label>
-        <div className="relative">
-          <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="password"
-            type="password"
-            placeholder="至少 8 位"
-            autoComplete="new-password"
-            className="pl-9"
-            {...register("password")}
-          />
-        </div>
-        {errors.password && (
-          <p className="text-xs text-destructive">{errors.password.message}</p>
-        )}
+      <div className="animate-fade-up auth-d6">
+        <AuthField
+          id="password"
+          label="密码 · PASSWORD"
+          placeholder="至少 8 位"
+          autoComplete="new-password"
+          reveal
+          error={errors.password?.message}
+          {...register("password")}
+        />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="confirmPassword">确认密码</Label>
-        <div className="relative">
-          <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="confirmPassword"
-            type="password"
-            placeholder="再次输入密码"
-            autoComplete="new-password"
-            className="pl-9"
-            {...register("confirmPassword")}
-          />
-        </div>
-        {errors.confirmPassword && (
-          <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
-        )}
+      <div className="animate-fade-up auth-d7">
+        <AuthField
+          id="confirmPassword"
+          label="确认密码 · CONFIRM"
+          placeholder="再次输入密码"
+          autoComplete="new-password"
+          reveal
+          error={errors.confirmPassword?.message}
+          {...register("confirmPassword")}
+        />
+      </div>
+
+      <div className="animate-fade-up auth-d7">
+        <CaptchaField
+          id="captchaCode"
+          label="验证码 · CAPTCHA"
+          placeholder="输入图中字符"
+          svg={captcha?.svg ?? null}
+          onRefresh={() => void refreshCaptcha()}
+          error={errors.captchaCode?.message}
+          {...register("captchaCode")}
+        />
       </div>
 
       {error && (
-        <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p key={errorSeq} role="alert" className="auth-note auth-note--error auth-shake">
           {error}
         </p>
       )}
 
-      <Button type="submit" size="lg" loading={loading}>
-        注册
-      </Button>
+      <div className="animate-fade-up auth-d8">
+        <button type="submit" className="auth-btn" disabled={loading} aria-busy={loading}>
+          {loading && (
+            <svg
+              className="h-4 w-4 shrink-0 animate-spin"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <circle
+                className="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                strokeWidth="4"
+              />
+              <path
+                className="opacity-75"
+                fill="currentColor"
+                d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+              />
+            </svg>
+          )}
+          {loading ? "落笔中" : "注册"}
+        </button>
+      </div>
     </form>
   );
 }

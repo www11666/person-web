@@ -12,17 +12,12 @@ import {
   handleApiError,
   isUniqueConstraintError,
 } from "@/lib/api";
-import { rateLimit } from "@/lib/rate-limit";
+import { extractClientIp, rateLimit } from "@/lib/rate-limit";
+import { verifyCaptcha } from "@/lib/captcha.server";
 
 // 注册限流参数（1 小时窗口，按 IP）
 const REGISTER_WINDOW_MS = 60 * 60 * 1000;
 const REGISTER_MAX_BY_IP = 10;
-
-/** 从请求头提取客户端 IP（优先取反向代理转发头） */
-function extractClientIp(request: Request): string {
-  const raw = request.headers.get("x-forwarded-for") ?? request.headers.get("x-real-ip");
-  return raw?.split(",")[0]?.trim() || "unknown";
-}
 
 export async function POST(request: Request) {
   const bodyResult = await readJsonBody(request);
@@ -33,10 +28,15 @@ export async function POST(request: Request) {
     return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
   }
 
-  const { username, email, password } = parsed.data;
+  const { username, email, password, captchaId, captchaCode } = parsed.data;
+
+  // 图形验证码先行：不过不入注册限流计数
+  if (!verifyCaptcha(captchaId, captchaCode)) {
+    return fail("验证码错误或已过期，请重试", 400);
+  }
 
   // 按 IP 限流，阻断批量注册
-  const ip = extractClientIp(request);
+  const ip = extractClientIp(request.headers);
   const ipLimit = rateLimit(`register:ip:${ip}`, REGISTER_MAX_BY_IP, REGISTER_WINDOW_MS);
   if (!ipLimit.allowed) return fail("注册过于频繁，请稍后再试", 429);
 

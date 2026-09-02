@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "@fontsource/noto-serif-sc/600.css";
 import "@fontsource/noto-serif-sc/700.css";
 import { ThemeProvider } from "@/components/public/theme-provider";
@@ -22,6 +22,14 @@ FORM: 参数化生成身份×书卷排检；签名交互=页脚「再生成印�
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
 -->`;
 
+/* 浏览器界面随纸墨双态着色（移动端地址栏 / 桌面 PWA 标题栏） */
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f5f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#101014" },
+  ],
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   // 构建期（Docker 无数据库）跳过查询；运行时再读取，保证后台修改后即时生效。
   // 注意：根布局不能设置 force-dynamic，否则会破坏 /404、/500 错误页的静态生成。
@@ -38,6 +46,14 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${siteTitle}`,
     },
     description: siteDescription,
+    /* 站标「墨芒」：SVG 优先（现代浏览器），PNG 兜底；约定式 /favicon.ico 由 public 提供 */
+    icons: {
+      icon: [
+        { url: "/icon.svg", type: "image/svg+xml" },
+        { url: "/icon.png", type: "image/png", sizes: "48x48" },
+      ],
+      shortcut: "/favicon.ico",
+    },
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
     openGraph: {
       type: "website",
@@ -60,6 +76,14 @@ export default function RootLayout({
   return (
     <html lang="zh-CN" suppressHydrationWarning>
       <body className="min-h-screen">
+        {/* pt-instant 全站定格钩子：URL 带 ?pt-instant=1 时跳过全部过渡直达终态，
+            供无头截图验证（CSS 动画在虚拟时间下可能饿帧停半路）；首屏内联，先于内容解析执行 */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              'try{if(new URLSearchParams(location.search).has("pt-instant"))document.documentElement.classList.add("pt-instant")}catch(e){}',
+          }}
+        />
         <span
           aria-hidden="true"
           className="hidden"

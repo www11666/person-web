@@ -6,7 +6,20 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validators";
-import { rateLimit } from "@/lib/rate-limit";
+import { extractClientIp, rateLimit } from "@/lib/rate-limit";
+import { verifyCaptcha } from "@/lib/captcha.server";
+
+/**
+ * 验证码错误：next-auth v4 会把 authorize 抛错的消息塞进回跳地址的
+ * error 参数并由客户端 signIn 结果原样带回，故以消息体充当错误码，
+ * 用于区分「验码不过」与「账号密码不对」。
+ */
+class CaptchaError extends Error {
+  constructor() {
+    super("captcha_invalid");
+    this.name = "CaptchaError";
+  }
+}
 
 // 用于拉平「用户不存在」与「密码错误」两种情况的时延，防止基于响应时间的用户名枚举
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync("timing-equalization-dummy-password", 10);
@@ -15,17 +28,6 @@ const DUMMY_PASSWORD_HASH = bcrypt.hashSync("timing-equalization-dummy-password"
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_BY_IP = 20;
 const LOGIN_MAX_BY_USER = 10;
-
-/** 从 NextAuth 请求上下文中提取客户端 IP（优先取反向代理转发头） */
-function extractClientIp(
-  req: { headers?: Record<string, string | string[] | undefined> } | undefined
-): string {
-  const headers = req?.headers ?? {};
-  const raw = headers["x-forwarded-for"] ?? headers["x-real-ip"];
-  const first = Array.isArray(raw) ? raw[0] : raw;
-  const value = typeof first === "string" ? first : undefined;
-  return value?.split(",")[0]?.trim() || "unknown";
-}
 
 export const authOptions: NextAuthOptions = {
   session: {
@@ -37,13 +39,19 @@ export const authOptions: NextAuthOptions = {
       credentials: {
         username: { label: "用户名", type: "text" },
         password: { label: "密码", type: "password" },
+        captchaId: { label: "验证码标识", type: "text" },
+        captchaCode: { label: "验证码", type: "text" },
       },
       async authorize(credentials, req) {
         const parsed = loginSchema.safeParse(credentials);
         if (!parsed.success) return null;
 
-        const { username, password } = parsed.data;
-        const ip = extractClientIp(req);
+        const { username, password, captchaId, captchaCode } = parsed.data;
+
+        // 图形验证码先行：不过不入限流计数（避免误输验证码白耗尝试额度）
+        if (!verifyCaptcha(captchaId, captchaCode)) throw new CaptchaError();
+
+        const ip = extractClientIp(req?.headers);
 
         // 登录限流：按 IP 与用户名分别限制，阻断暴力破解
         const ipLimit = rateLimit(`login:ip:${ip}`, LOGIN_MAX_BY_IP, LOGIN_WINDOW_MS);
@@ -97,7 +105,7 @@ export const authOptions: NextAuthOptions = {
     },
   },
   pages: {
-    signIn: "/admin/login",
+    signIn: "/login",
   },
   secret: process.env.NEXTAUTH_SECRET,
 };

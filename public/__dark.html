@@ -1,0 +1,7 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script>
+  // 无头截图跳板：写入深色主题后跳回目标页（仅本地验证用）
+  localStorage.setItem("theme", "dark");
+  location.replace(new URLSearchParams(location.search).get("to") || "/");
+</script>
