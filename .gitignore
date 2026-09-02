@@ -56,3 +56,14 @@ next-env.d.ts
 
 # local smoke-test log
 .smoke-server.log
+
+# 本地验证截图（无头 Edge 截图产物）
+.shot-*.png
+
+# 本地各用途服务日志
+.*-server.log
+
+# 临时脚手架 / 审查产物 / 会话配置
+/seal-tmp
+.impeccable/
+.claude/
