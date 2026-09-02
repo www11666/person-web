@@ -87,13 +87,10 @@ export function MusicPlayer({ username }: { username: string }) {
   useEffect(() => {
     if (tracks.length === 0) return;
 
+    // 只挂监听不设 src：折叠态不预取任何音频元数据，首次播放时再赋 src
     const audio = new Audio();
     audio.preload = "metadata";
     audioRef.current = audio;
-    const currentTracks = tracksRef.current;
-    if (!isQQ(currentTracks[current])) {
-      audio.src = currentTracks[current].src;
-    }
 
     const onTime = () => setTime(audio.currentTime);
     const onMetadata = () => {
@@ -133,7 +130,13 @@ export function MusicPlayer({ username }: { username: string }) {
 
   const toggle = () => {
     const audio = audioRef.current;
-    if (!audio || !audio.src) return;
+    if (!audio) return;
+    // 首次播放才赋 src（懒加载音频元数据）
+    if (!audio.src) {
+      const first = tracksRef.current[currentRef.current];
+      if (!first || isQQ(first)) return;
+      audio.src = first.src;
+    }
     if (!audio.paused) {
       audio.pause();
     } else {

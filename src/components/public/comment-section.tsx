@@ -2,13 +2,23 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MarkdownRenderer } from "@/components/public/markdown-renderer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDate } from "@/lib/utils";
+import { renderCommentHtml, safeExternalHref } from "@/lib/comment-text";
 import type { CommentItem } from "@/types";
+
+/** 评论正文：转义 + 自动链接的轻量 HTML（评论是短文本，不走 react-markdown） */
+function CommentBody({ content }: { content: string }) {
+  return (
+    <div
+      className="max-w-prose text-sm leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:opacity-80"
+      dangerouslySetInnerHTML={{ __html: renderCommentHtml(content) }}
+    />
+  );
+}
 
 export function CommentSection({ postId }: { postId: string }) {
   const router = useRouter();
@@ -109,12 +119,12 @@ export function CommentSection({ postId }: { postId: string }) {
             <li key={top.id} className="py-5">
               <div className="mb-1 flex items-center gap-2 text-sm">
                 <span className="font-medium">{top.nickname}</span>
-                {top.website ? (
-                  <a href={top.website} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-muted-foreground hover:text-primary">网站</a>
+                {top.website && safeExternalHref(top.website) ? (
+                  <a href={safeExternalHref(top.website)!} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-muted-foreground hover:text-primary">网站</a>
                 ) : null}
                 <span className="tabular font-mono text-xs text-muted-foreground">{formatDate(top.createdAt)}</span>
               </div>
-              <div className="max-w-prose text-sm"><MarkdownRenderer content={top.content} /></div>
+              <CommentBody content={top.content} />
               <button type="button" onClick={() => setReplyTo(top.id)} className="mt-2 font-mono text-xs text-muted-foreground underline-offset-2 hover:text-primary hover:underline">回复</button>
 
               {replyTo === top.id && (
@@ -135,7 +145,7 @@ export function CommentSection({ postId }: { postId: string }) {
                         <span className="font-medium">{reply.nickname}</span>
                         <span className="tabular font-mono text-xs text-muted-foreground">{formatDate(reply.createdAt)}</span>
                       </div>
-                      <div className="max-w-prose text-sm"><MarkdownRenderer content={reply.content} /></div>
+                      <CommentBody content={reply.content} />
                     </li>
                   ))}
                 </ul>
