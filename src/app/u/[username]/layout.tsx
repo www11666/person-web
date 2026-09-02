@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSiteUser } from "@/lib/site";
+import { getLatestPublishedAt, getSiteUser } from "@/lib/site";
 import { WALLPAPER_PREF_SCRIPT } from "@/lib/wallpaper-pref";
 import { fnv1a } from "@/lib/seed";
 import { SeedProvider } from "@/components/brand/seed-context";
@@ -15,18 +15,11 @@ async function computeSiteSeed(
   userId: string,
   username: string,
 ): Promise<{ baseSeed: number; latestPublishedAt: string | null }> {
-  const latest = await prisma.post.findFirst({
-    where: {
-      authorId: userId,
-      status: "PUBLISHED",
-      publishedAt: { not: null },
-    },
-    orderBy: { publishedAt: "desc" },
-    select: { publishedAt: true },
-  });
+  // getLatestPublishedAt 带请求级缓存：与名帖统计等共用同一次查询
+  const latest = await getLatestPublishedAt(userId);
   return {
-    baseSeed: fnv1a(`${username}:${latest?.publishedAt?.toISOString() ?? ""}`),
-    latestPublishedAt: latest?.publishedAt?.toISOString() ?? null,
+    baseSeed: fnv1a(`${username}:${latest?.toISOString() ?? ""}`),
+    latestPublishedAt: latest?.toISOString() ?? null,
   };
 }
 

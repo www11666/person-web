@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSiteUser } from "@/lib/site";
+import { getSiteUser, toPostListItems } from "@/lib/site";
 import { getPagination } from "@/lib/utils";
 import { PostCard } from "@/components/public/post-card";
 import { PageHeader } from "@/components/public/page-header";
@@ -99,7 +99,7 @@ export default async function CategoryPage({
         <EmptyState title="该分类下暂无文章" />
       ) : (
         <div className="flex flex-col divide-y divide-border border-y border-border">
-          {posts.map((post, i) => (
+          {toPostListItems(posts).map((post, i) => (
             <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} index={i} />
           ))}
         </div>

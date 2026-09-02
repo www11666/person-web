@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSiteUser, getSitePlateStats } from "@/lib/site";
+import { getSiteUser, getSitePlateStats, toPostListItems } from "@/lib/site";
 import { IdentityPlate } from "@/components/public/identity-plate";
 import { PostCarousel } from "@/components/public/post-carousel";
 import { DepthCarousel } from "@/components/public/depth-carousel";
@@ -26,7 +26,7 @@ export default async function SiteHomePage({
     status: "PUBLISHED" as const,
     publishedAt: { not: null },
   };
-  const [posts, stats, photos] = await Promise.all([
+  const [postRows, stats, photos] = await Promise.all([
     prisma.post.findMany({
       where: { type: "POST", ...baseWhere },
       orderBy: { publishedAt: "desc" },
@@ -47,6 +47,9 @@ export default async function SiteHomePage({
   ]);
 
   const carouselItems = photos.map((p) => ({ image: p.src, alt: p.alt }));
+
+  // 轮播是客户端组件：服务端算好阅读时长后剥离正文，避免整篇 markdown 进 RSC payload
+  const posts = toPostListItems(postRows);
 
   return (
     <div className="flex flex-col gap-20 sm:gap-24">

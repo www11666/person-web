@@ -19,7 +19,7 @@ export function PostCard({
   /** 排检序号（从 0 计）；不传则不渲染序号列位 */
   index?: number;
 }) {
-  const readingTime = estimateReadingTime(post.content ?? "");
+  const readingTime = post.readingTime ?? estimateReadingTime(post.content ?? "");
   const tagLinks = post.tags.map(({ tag }) => tag);
   const postHref = `${hrefPrefix}/${post.slug}`;
   // 去掉栏目路径（/blog、/essay 等），落到站点根，再拼 /tag/

@@ -1,7 +1,13 @@
 /**
  * 前台独立站点上下文：按用户名解析站点归属用户与全局设置
+ *
+ * 读函数一律用 React cache() 包裹：layout、页面体、generateMetadata 在同一请求里
+ * 会各自调用同一批查询（getSiteUser 尤其高频），cache() 按请求参数去重，
+ * 一次渲染全程只打一次库。
  */
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
+import { estimateReadingTime } from "@/lib/utils";
 
 export type SiteUser = {
   id: string;
@@ -15,7 +21,7 @@ export type SiteUser = {
 };
 
 /** 按用户名解析站点主人；用户不存在返回 null */
-export async function getSiteUser(username: string): Promise<SiteUser | null> {
+export const getSiteUser = cache(async (username: string): Promise<SiteUser | null> => {
   return prisma.user.findUnique({
     where: { username },
     select: {
@@ -29,15 +35,25 @@ export async function getSiteUser(username: string): Promise<SiteUser | null> {
       socialLinks: true,
     },
   });
-}
+});
 
 /** 全局站点设置（仅需前台用到的字段） */
-export async function getSiteSetting() {
+export const getSiteSetting = cache(async () => {
   return prisma.siteSetting.findUnique({
     where: { id: "singleton" },
     select: { commentEnabled: true, siteTitle: true, aboutContent: true },
   });
-}
+});
+
+/** 最近一篇已发布内容的发布时间（种子与名帖统计共用；带请求级缓存） */
+export const getLatestPublishedAt = cache(async (userId: string): Promise<Date | null> => {
+  const latest = await prisma.post.findFirst({
+    where: { authorId: userId, status: "PUBLISHED", publishedAt: { not: null } },
+    orderBy: { publishedAt: "desc" },
+    select: { publishedAt: true },
+  });
+  return latest?.publishedAt ?? null;
+});
 
 /** 名帖数据行：文章数 · 标签数 · 总浏览 · 最近更新。 */
 export interface SitePlateStats {
@@ -51,28 +67,38 @@ export interface SitePlateStats {
 }
 
 /** 计算名帖要展示的统计（home 与 about 复用，SSR 直出）。 */
-export async function getSitePlateStats(userId: string): Promise<SitePlateStats> {
+export const getSitePlateStats = cache(async (userId: string): Promise<SitePlateStats> => {
   const published = {
     authorId: userId,
     status: "PUBLISHED" as const,
     publishedAt: { not: null },
   };
-  const [count, tagCount, agg, latest] = await Promise.all([
+  const [count, tagCount, agg, latestPublishedAt] = await Promise.all([
     prisma.post.count({ where: { ...published, type: { in: ["POST", "ESSAY"] } } }),
     prisma.tag.count({ where: { userId } }),
     prisma.post.aggregate({ where: published, _sum: { views: true } }),
-    prisma.post.findFirst({
-      where: published,
-      orderBy: { publishedAt: "desc" },
-      select: { publishedAt: true },
-    }),
+    getLatestPublishedAt(userId),
   ]);
   return {
     postCount: count,
     tagCount,
     totalViews: agg._sum.views ?? 0,
-    latestPublishedAt: latest?.publishedAt ?? null,
+    latestPublishedAt,
   };
+});
+
+/**
+ * 列表行整形：服务端算好阅读时长后剥离正文。
+ * 列表页的 select 里 content 只为估算「X 分钟」，算完即弃，
+ * 避免整篇 markdown 序列化进 RSC payload / 客户端 props。
+ */
+export function toPostListItems<T extends { content: string | null }>(
+  posts: T[]
+): Array<Omit<T, "content"> & { readingTime: number }> {
+  return posts.map(({ content, ...rest }) => ({
+    ...rest,
+    readingTime: estimateReadingTime(content ?? ""),
+  }));
 }
 
 /** 关于页目标清单（展示序 = 后台 sortOrder，完成沉底由前台渲染处理） */

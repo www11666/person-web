@@ -94,7 +94,8 @@ function CardFace({
         )}
         style={isActive ? { animationDelay: "360ms" } : undefined}
       >
-        {formatDate(post)} · {estimateReadingTime(post.content ?? "")} 分钟 · {post.views} 阅
+        {formatDate(post)} · {post.readingTime ?? estimateReadingTime(post.content ?? "")} 分钟 ·{" "}
+        {post.views} 阅
       </p>
     </article>
   );

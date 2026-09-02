@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSiteUser } from "@/lib/site";
+import { getSiteUser, toPostListItems } from "@/lib/site";
 import { PageHeader } from "@/components/public/page-header";
 import { PostCard } from "@/components/public/post-card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -42,7 +42,7 @@ export default async function EssayPage({ params }: { params: { username: string
         <EmptyState title="暂无杂谈" description="敬请期待" />
       ) : (
         <div className="flex flex-col divide-y divide-border border-y border-border">
-          {essays.map((essay, i) => (
+          {toPostListItems(essays).map((essay, i) => (
             <PostCard
               key={essay.id}
               post={essay}

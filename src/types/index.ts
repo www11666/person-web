@@ -30,7 +30,10 @@ export interface PostListItem {
   title: string;
   slug: string;
   excerpt: string | null;
-  content: string;
+  /** 正文。列表页不下发（阅读时长已由服务端预算为 readingTime），仅详情场景携带 */
+  content?: string;
+  /** 阅读时长（分钟）。服务端经 toPostListItems 预计算；未传时组件按 content 兜底估算 */
+  readingTime?: number;
   coverImage: string | null;
   views: number;
   publishedAt: Date | null;
