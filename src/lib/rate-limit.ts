@@ -55,3 +55,26 @@ export function rateLimit(
     retryAfterMs: Math.max(0, entry.resetAt - now),
   };
 }
+
+/**
+ * 从请求头提取客户端 IP（优先取反向代理转发头），限流维度与登录/注册共用。
+ *
+ * X-Forwarded-For 的值可被客户端任意伪造：仅当部署在可信反代之后
+ * （环境变量 TRUST_PROXY=true）才采信转发头。直连暴露时不读转发头，
+ * 一律归入 "unknown" 共享桶——虽然所有直连访客共享额度，
+ * 但攻击者无法再通过轮换伪头绕过按 IP 限流。
+ */
+export function extractClientIp(
+  headers: Headers | Record<string, string | string[] | undefined> | undefined
+): string {
+  const trustProxy = /^(1|true|yes)$/i.test((process.env.TRUST_PROXY ?? "").trim());
+  if (!trustProxy) return "unknown";
+
+  const pick = (name: string): string | string[] | undefined => {
+    if (!headers) return undefined;
+    return headers instanceof Headers ? (headers.get(name) ?? undefined) : headers[name];
+  };
+  const raw = pick("x-forwarded-for") ?? pick("x-real-ip");
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  return first?.split(",")[0]?.trim() || "unknown";
+}

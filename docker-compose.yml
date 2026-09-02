@@ -38,6 +38,9 @@ services:
       # NextAuth
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-please-change-me-to-a-strong-random-secret}
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      # 站点置于 nginx/caddy 等可信反代之后时在 .env 里设 TRUST_PROXY=true；
+      # compose 直接映射 3000 端口属直连暴露，保持留空以防伪头绕过限流
+      TRUST_PROXY: ${TRUST_PROXY:-}
       # Giscus（运行时配置，与构建参数保持一致）
       NEXT_PUBLIC_GISCUS_REPO: ${NEXT_PUBLIC_GISCUS_REPO:-}
       NEXT_PUBLIC_GISCUS_REPO_ID: ${NEXT_PUBLIC_GISCUS_REPO_ID:-}

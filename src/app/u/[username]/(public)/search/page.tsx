@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { getSiteUser } from "@/lib/site";
+import { getSiteUser, toPostListItems } from "@/lib/site";
 import { searchQuerySchema } from "@/lib/validators";
 import { SearchForm } from "@/components/public/search-form";
 import { PageHeader } from "@/components/public/page-header";
@@ -13,6 +13,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "搜索",
   description: "搜索本站文章",
+  // ?q= 参数页会生成大量近似重复内容，禁止收录
+  robots: { index: false, follow: true },
 };
 
 // SQLite 的 contains 天然不区分大小写；PostgreSQL 需显式 insensitive
@@ -54,7 +56,7 @@ export default async function SearchPage({
             {parsed.success ? parsed.data.q : ""}」相关的文章
           </p>
           <div className="flex flex-col divide-y divide-border border-y border-border">
-            {posts.map((post, i) => (
+            {toPostListItems(posts).map((post, i) => (
               <PostCard key={post.id} post={post} hrefPrefix={`/u/${user.username}/blog`} index={i} />
             ))}
           </div>

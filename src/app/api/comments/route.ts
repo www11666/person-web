@@ -2,9 +2,14 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { commentSchema } from "@/lib/validators";
 import { ok, fail, handleApiError, readJsonBody } from "@/lib/api";
+import { extractClientIp, rateLimit } from "@/lib/rate-limit";
 import type { CommentItem } from "@/types";
 
 export const dynamic = "force-dynamic";
+
+/** 评论限流：按 IP 计（直连无反代时归入共享 unknown 桶，见 extractClientIp） */
+const COMMENT_WINDOW_MS = 10 * 60 * 1000;
+const COMMENT_MAX_BY_IP = 20;
 
 const commentSelect = {
   id: true,
@@ -50,6 +55,13 @@ export async function POST(request: NextRequest) {
 
     const parsed = commentSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
+
+    // 通过基本校验后即计入限流，阻断灌水（无验证码，评论是开放写入口）
+    const ip = extractClientIp(request.headers);
+    const limit = rateLimit(`comment:ip:${ip}`, COMMENT_MAX_BY_IP, COMMENT_WINDOW_MS);
+    if (!limit.allowed) {
+      return fail("评论发布过于频繁，请稍后再试", 429);
+    }
 
     // 校验文章存在且已发布
     const post = await prisma.post.findUnique({
