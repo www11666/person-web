@@ -4,10 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { CalendarHeart, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -93,11 +92,21 @@ export function MilestoneManager({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>重要日期（共 {milestones.length} 个）</CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-6">
+    <Card className="hud-panel relative">
+      <div className="hud-scan-clip" aria-hidden="true">
+        <span className="hud-scan" />
+      </div>
+      <div className="flex items-baseline gap-2.5 border-b border-border px-5 py-4">
+        <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">01</span>
+        <h2 className="font-display text-base font-semibold">日期列表</h2>
+        <span className="text-xs text-muted-foreground">
+          共 <span className="font-mono tabular">{milestones.length}</span> 个
+        </span>
+        <span className="ml-auto hidden font-mono text-[10px] tracking-widest text-muted-foreground/50 sm:block">
+          {milestones.filter((m) => m.yearly).length} 个每年重复
+        </span>
+      </div>
+      <CardContent className="flex flex-col gap-6 p-5">
         {/* 行内添加 */}
         <form onSubmit={handleSubmit(onAdd)} className="flex flex-wrap items-end gap-3">
           <div className="flex flex-col gap-2">
@@ -142,25 +151,36 @@ export function MilestoneManager({
         {/* 列表 */}
         <div className="flex flex-col divide-y divide-border border-t border-border">
           {milestones.length === 0 ? (
-            <p className="py-10 text-center text-sm text-muted-foreground">
-              还没有重要日期
-            </p>
+            <div className="flex flex-col items-center gap-2 py-12">
+              <CalendarHeart className="h-6 w-6 text-muted-foreground/30" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">还没有重要日期，值得纪念的一天会来</p>
+            </div>
           ) : (
-            milestones.map((m) => (
-              <div key={m.id} className="flex items-center gap-3 py-3">
+            milestones.map((m, index) => (
+              <div
+                key={m.id}
+                className="ink-rise flex items-center gap-3 py-3"
+                style={{ "--rise-i": index } as React.CSSProperties}
+              >
                 <span className="font-medium">{m.title}</span>
-                <span className="text-sm text-muted-foreground">
+                <span className="font-mono text-xs tabular text-muted-foreground">
                   {formatDateYMD(m.date)}
                 </span>
                 {m.yearly ? (
-                  <Badge variant="secondary">每年</Badge>
+                  <span className="flag flag-accent">
+                    <span className="flag-dot" aria-hidden="true" />
+                    每年
+                  </span>
                 ) : (
-                  <Badge variant="outline">单次</Badge>
+                  <span className="flag flag-muted">
+                    <span className="flag-dot" aria-hidden="true" />
+                    单次
+                  </span>
                 )}
                 {m.goalId && (
-                  <Badge variant="secondary" className="max-w-40 truncate">
-                    ↳ {goals.find((g) => g.id === m.goalId)?.title ?? "已解挂"}
-                  </Badge>
+                  <span className="flag flag-muted max-w-40">
+                    <span className="truncate">↳ {goals.find((g) => g.id === m.goalId)?.title ?? "已解挂"}</span>
+                  </span>
                 )}
                 <Button
                   variant="ghost"

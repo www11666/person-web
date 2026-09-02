@@ -1247,6 +1247,124 @@
 }
 
 /* =========================================================
+   逝水笺 · 横向卷 —— 钉屏舞台，竖滚驱动河水东流
+   卷筒(.river-reel)高度 = 视口 + 行舟里程（--river-drift 由客户端量测写入），
+   view-timeline 挂在卷筒上；漂移、河线晕开、行舟提示同饮一条时间线。
+   布局取舍在 CSS 侧完成：窄屏 / 减动效 / 不支持 scroll-driven → 竖向河。
+   ========================================================= */
+.river-reel {
+  view-timeline-name: --reel;
+  height: calc(100vh + var(--river-drift, 0px));
+}
+/* 河面高度：上下两岸笺从河线向两侧生长（系笺石锚在正中） */
+.river-strip {
+  height: min(68vh, 560px);
+  min-height: 460px;
+}
+/* 渡石错落：正负交替坐进水里，河线因此有了缓弯 */
+.river-stone {
+  transform: translateY(var(--stone-y, 0px));
+}
+/* 行舟提示的箭头：缓缓沉浮 */
+@keyframes bob-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}
+@keyframes river-hint-ebbs {
+  /* 行舟既始，提示即退（约 12% 里程内隐没） */
+  from {
+    opacity: 1;
+  }
+  12%,
+  to {
+    opacity: 0;
+  }
+}
+/* —— 布局可见性：默认竖向；≥sm 换横向卷。
+   注意回退块必须排在此块之后（同特异性，靠源序取胜） —— */
+.river-horizontal {
+  display: none;
+}
+@media (min-width: 640px) {
+  .river-vertical {
+    display: none;
+  }
+  .river-horizontal {
+    display: block;
+  }
+}
+/* 减动效：漂移等动画全数不跑，横卷会搁浅在起点——退回竖向河 */
+@media (prefers-reduced-motion: reduce) {
+  .river-vertical {
+    display: block;
+  }
+  .river-horizontal {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .animate-bounce-slow {
+    animation: bob-soft 2.4s ease-in-out infinite;
+  }
+  @supports not (animation-timeline: view()) {
+    .river-vertical {
+      display: block;
+    }
+    .river-horizontal {
+      display: none;
+    }
+  }
+  @supports (animation-timeline: view()) {
+    /* 展卷：滚动进度 0→1 恰为钉屏全程（entry 100% → exit 0%） */
+    .river-roll {
+      animation: river-roll linear both;
+      animation-timeline: --reel;
+      animation-range: entry 100% exit 0%;
+    }
+    /* 河线随行舟晕开（同一条时间线，特异性盖过竖向的 view() 挂法） */
+    .river-horizontal .river-line {
+      animation-name: river-draw-h;
+      animation-timeline: --reel;
+      animation-range: entry 100% exit 0%;
+    }
+    /* 行舟提示：起篙即隐 */
+    .river-hint {
+      animation: river-hint-ebbs linear both;
+      animation-timeline: --reel;
+      animation-range: entry 100% exit 0%;
+    }
+    /* 笺显影升入：backwards 落定后释放 transform，交还微歪与悬停摆正 */
+    .river-strip .river-slip {
+      animation: ink-rise 600ms var(--ease-out) backwards;
+      animation-delay: calc(min(var(--rise-i, 0), 12) * 55ms);
+    }
+  }
+}
+@keyframes river-roll {
+  to {
+    transform: translateX(calc(-1 * var(--river-drift, 0px)));
+  }
+}
+@keyframes river-draw-h {
+  /* 墨赶在船前：竖版的可见窗高会遮住墨迹滞后，横版墨线若贴着行舟进度画，
+     画出的永远是已驶过的上游——故行舟 55% 里程内先晕满整条河 */
+  0% {
+    stroke-dashoffset: 1;
+  }
+  55% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* =========================================================
    列表科技墨感 — 聚光随指尖 / 条目由虚化实 / 引导线流光
    全站列表通用（标签 / 归档 / 杂谈 / 说说 / 项目 / 友链）。
    --spot-* 由 Spotlight 客户端组件直写，不经 state；reduced-motion 全数退静。
@@ -1438,6 +1556,19 @@
   }
 }
 
+/* pt-instant 全站定格：无头截图用，URL 带 ?pt-instant=1 时一切动画直达终态
+   （与 photo-lightbox 等组件内的同名约定同源；钩子由根布局内联脚本挂到 html） */
+html.pt-instant *,
+html.pt-instant *::before,
+html.pt-instant *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+
 /* =========================================================
    关于页 · HUD 档案面板 — 四角准星括 / 坐标纸底纹 / 显影扫描
    群青准星与底纹都从 token 派生，纸墨双态自适应，无饱和霓虹。
@@ -1533,6 +1664,332 @@
 }
 
 /* =========================================================
+   管理后台 · 群青指令台 — 作用域皮肤（.hud-console）
+   后台固定深墨蓝底（控制舱隐喻），与前台的纸墨双态解耦：
+   仅覆写 token，后台所有 bg- 与 text- 原子类自动换肤；
+   壳层 div 同时挂 .dark，令后台内部的 dark: 变体全数生效。
+   ========================================================= */
+.hud-console {
+  /* —— 深墨蓝舱体 —— */
+  color: rgb(var(--foreground));
+  --background: 7 10 17;
+  --foreground: 226 233 246;
+  --card: 12 15 24;
+  --card-foreground: 226 233 246;
+  --muted: 17 21 31;
+  --muted-foreground: 140 150 172;
+  --border: 33 40 56;
+  --input: 38 46 64;
+  --secondary: 17 21 31;
+  --secondary-foreground: 226 233 246;
+  --destructive: 238 92 92;
+  --destructive-foreground: 255 245 245;
+
+  /* —— 群青主色：固定母相（后台不随种子漂移，保证可辨识性）—— */
+  --primary: 228 84% 68%;
+  --primary-foreground: 6 9 16;
+  --ring: 228 84% 64%;
+  --accent: 228 32% 15%;
+  --accent-foreground: 214 226 255;
+  --accent-soft: 228 40% 22%;
+}
+
+/* 选区 / 滚动条换舱体配色（基础层那条浅纸选区在此不适用） */
+.hud-console ::selection {
+  background: hsl(228 70% 42% / 0.55);
+  color: rgb(236 241 252);
+}
+.hud-console ::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.hud-console ::-webkit-scrollbar-thumb {
+  background: rgb(148 163 205 / 0.22);
+  border-radius: 9999px;
+}
+.hud-console ::-webkit-scrollbar-thumb:hover {
+  background: rgb(148 163 205 / 0.4);
+}
+
+/* —— 舱体环境层：坐标网格 / 群青天光渐晕 / 入舱扫描（均不接指针） —— */
+.console-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: linear-gradient(rgb(148 163 205 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(148 163 205 / 0.045) 1px, transparent 1px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(
+    130% 100% at 60% 0%,
+    #000 0%,
+    rgb(0 0 0 / 0.55) 55%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(130% 100% at 60% 0%, #000 0%, rgb(0 0 0 / 0.55) 55%, transparent 100%);
+}
+.console-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(52% 36% at 72% -8%, hsl(228 84% 60% / 0.09), transparent 70%),
+    radial-gradient(130% 90% at 50% 112%, rgb(0 0 0 / 0.42), transparent 58%);
+}
+.console-scan {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    hsl(228 84% 65% / 0.04) 70%,
+    hsl(228 84% 65% / 0.13) 98%,
+    transparent
+  );
+  border-bottom: 1px solid hsl(228 84% 65% / 0.22);
+}
+@keyframes console-scan-pass {
+  0% {
+    transform: translateY(-110%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(520%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console-scan {
+    animation: console-scan-pass 1.7s var(--ease-out) 0.1s both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .console-scan {
+    display: none;
+  }
+}
+
+/* —— 侧栏激活态：群青渐层自左舷展开（非色块） —— */
+.console-nav-active {
+  background: linear-gradient(
+    90deg,
+    hsl(228 84% 60% / 0.14),
+    hsl(228 84% 60% / 0.02) 78%,
+    transparent
+  );
+}
+
+/* —— 舱内表格：等宽表头 / 行悬停群青薄雾 —— */
+.hud-console thead th {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: rgb(var(--muted-foreground) / 0.85);
+}
+.hud-console tbody tr:hover {
+  background: hsl(228 60% 55% / 0.06);
+}
+/* —— 列表行聚焦：hover 左舷点亮一道群青刻线（背景层描绘，零布局位移） —— */
+.hud-console .console-row:hover {
+  background-image: linear-gradient(90deg, hsl(228 84% 68% / 0.4) 0 2px, transparent 2px);
+}
+/* —— 心情方章：随行级联盖下（复用 stamp-in，延迟对齐 ink-rise；backwards 等延时期间隐身） —— */
+@media (prefers-reduced-motion: no-preference) {
+  .console-stamp {
+    animation: stamp-in 420ms var(--ease-out) backwards;
+    animation-delay: calc(min(var(--rise-i, 0), 12) * 55ms + 220ms);
+  }
+}
+
+/* —— 状态方章（旗标）：直角 + 方点 + 细框，替代模板感 pill —— */
+.flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  /* longhand 写法：shorthand 的 border 会连带重置 border-color，
+     把写在 @tailwind utilities 里的 border-* / 透明度变体压成 currentColor */
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 2px;
+  padding: 0.22rem 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.flag-dot {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  flex: none;
+}
+.flag-accent {
+  color: hsl(228 84% 74%);
+  border-color: hsl(228 84% 68% / 0.35);
+  background: hsl(228 84% 60% / 0.1);
+}
+.flag-ok {
+  color: hsl(152 55% 62%);
+  border-color: hsl(152 55% 55% / 0.32);
+  background: hsl(152 55% 45% / 0.08);
+}
+.flag-warn {
+  color: hsl(40 72% 64%);
+  border-color: hsl(40 72% 58% / 0.32);
+  background: hsl(40 72% 52% / 0.08);
+}
+.flag-danger {
+  color: hsl(0 76% 68%);
+  border-color: hsl(0 76% 62% / 0.32);
+  background: hsl(0 76% 56% / 0.08);
+}
+.flag-muted {
+  color: rgb(var(--muted-foreground));
+  border-color: rgb(var(--border));
+  background: rgb(var(--muted) / 0.55);
+}
+
+/* —— 创作节律条：自底升起（transform-only，--rise-i 错峰） —— */
+.console-bar {
+  transform-origin: bottom;
+}
+@keyframes console-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console-bar {
+    animation: console-bar-rise 640ms var(--ease-out) both;
+    animation-delay: calc(min(var(--rise-i, 0), 30) * 16ms + 240ms);
+  }
+}
+
+/* —— 构成条填充：自左画出（复用 arch-rule-draw 的 scaleX） —— */
+.console-fill {
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console-fill {
+    animation: arch-rule-draw 780ms var(--ease-out) both;
+    animation-delay: calc(min(var(--rise-i, 0), 12) * 55ms + 260ms);
+  }
+}
+
+/* —— 悬浮数据签：跟随条目 hover 显形（纯 CSS，不经 state） —— */
+.console-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%) translateY(3px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 130ms var(--ease-out),
+    transform 130ms var(--ease-out);
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  padding: 3px 7px;
+  border: 1px solid rgb(var(--border));
+  background: rgb(var(--card));
+  color: rgb(var(--foreground));
+  border-radius: 3px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+}
+.group:hover .console-tip,
+.group:focus-within .console-tip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* —— 命令面板：升入 + 背后群青泛光 —— */
+.console-palette-panel {
+  box-shadow:
+    0 0 0 1px rgb(148 163 205 / 0.08),
+    0 0 60px hsl(228 84% 60% / 0.1),
+    0 32px 80px rgb(0 0 0 / 0.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .console-palette-rise {
+    animation: fade-up 260ms var(--ease-out) both;
+  }
+}
+
+/* —— 实时时钟占位（挂载前不闪空） —— */
+.console-clock {
+  font-variant-numeric: tabular-nums;
+}
+
+/* —— 舱牌徽标（ConsoleInsignia）：框自绘 + 刻度环慢旋 + 芯字显影 —— */
+.console-brand-glow {
+  background: radial-gradient(
+    140px 56px at 44px 50%,
+    hsl(var(--primary) / 0.13),
+    transparent 70%
+  );
+}
+.insignia-frame {
+  stroke-dasharray: 100;
+  animation: insignia-draw 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.insignia-dial {
+  transform-origin: 50% 50%;
+  animation: insignia-spin 28s linear infinite;
+}
+.insignia-glyph {
+  animation: insignia-glyph 0.9s ease 0.65s both;
+}
+@keyframes insignia-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes insignia-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes insignia-glyph {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .insignia-frame,
+  .insignia-dial,
+  .insignia-glyph {
+    animation: none;
+  }
+}
+
+/* =========================================================
    滚动条
    ========================================================= */
 .scrollbar-none {
@@ -1559,4 +2016,580 @@
 
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* =========================================================
+   认证扉页（登录 / 注册共用）— 居中登录小卡片
+   纸面 + 墨纹 + 淡印水印铺底，一张卡片收拢品牌锁排、下划线字段、
+   墨按钮、安全说明与卡片内页脚（登录/注册切换 + 状态灯）
+   ========================================================= */
+
+/* —— 版心 —— */
+.auth-page {
+  position: relative;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 4.5rem 1.25rem 3rem;
+}
+
+/* —— 登录卡片：图1式双栏（左碑栏 + 右表单卷），窄屏退回单栏 —— */
+.auth-card {
+  position: relative;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: 1fr;
+  width: 100%;
+  max-width: 26rem;
+  background: rgb(var(--card));
+  border: 1px solid rgb(var(--border));
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgb(27 26 23 / 0.04),
+    0 20px 48px -16px rgb(27 26 23 / 0.14);
+}
+.auth-body {
+  padding: 2rem 1.75rem;
+}
+@media (min-width: 640px) {
+  .auth-body {
+    padding: 2.5rem 2.25rem 2.25rem;
+  }
+}
+@media (min-width: 768px) {
+  .auth-card {
+    max-width: 40rem;
+    grid-template-columns: 15rem 1fr;
+  }
+}
+.dark .auth-card {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 24px 64px -16px rgb(0 0 0 / 0.5);
+}
+
+/* —— 左碑栏：主蓝渐变底 + 内衬细框 + 竖排小句 + 巨字水印 + 切换胶囊 —— */
+.auth-brand {
+  position: relative;
+  display: none;
+  overflow: hidden;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 2.5rem 2rem;
+  background: linear-gradient(
+    170deg,
+    hsl(var(--primary)) 0%,
+    hsl(var(--primary) / 0.86) 100%
+  );
+  color: rgb(var(--primary-foreground));
+}
+@media (min-width: 768px) {
+  .auth-brand {
+    display: flex;
+  }
+}
+/* 内衬细框：碑额界线，压住整栏的空 */
+.auth-brand::before {
+  content: "";
+  position: absolute;
+  inset: 0.85rem;
+  border: 1px solid rgb(var(--primary-foreground) / 0.2);
+  pointer-events: none;
+}
+/* 巨字水印：探出右下角，纸背一方大印 */
+.auth-brand-glyph {
+  position: absolute;
+  right: -1.2rem;
+  bottom: -2.4rem;
+  font-family: var(--font-display);
+  font-size: 10.5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: rgb(var(--primary-foreground));
+  opacity: 0.13;
+  pointer-events: none;
+  user-select: none;
+}
+/* 竖排小句：右上角一笔文气 */
+.auth-brand-verse {
+  position: absolute;
+  top: 1.9rem;
+  right: 1.8rem;
+  writing-mode: vertical-rl;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  letter-spacing: 0.4em;
+  opacity: 0.62;
+}
+.auth-brand-stack {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.auth-brand-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  opacity: 0.72;
+}
+.auth-brand-title {
+  margin-top: 0.9rem;
+  font-family: var(--font-display);
+  font-size: 2.5rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+.auth-brand-rule {
+  width: 2.2rem;
+  height: 1px;
+  margin-top: 1.35rem;
+  background: rgb(var(--primary-foreground) / 0.45);
+}
+.auth-brand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+  padding: 0.55rem 1.3rem 0.55rem 1.45rem;
+  border: 1px solid rgb(var(--primary-foreground) / 0.75);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: rgb(var(--primary-foreground));
+  transition:
+    background-color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
+}
+.auth-brand-btn:hover {
+  background: rgb(var(--primary-foreground) / 0.12);
+  border-color: rgb(var(--primary-foreground));
+}
+.auth-brand-btn:focus-visible {
+  outline: 2px solid rgb(var(--primary-foreground) / 0.9);
+  outline-offset: 2px;
+}
+
+/* —— 卡片下方版权行 —— */
+.auth-copyright {
+  margin-top: 1.5rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgb(var(--muted-foreground) / 0.7);
+}
+
+/* —— 淡印水印：铺在卡片正后方，指针极轻缓漂（JS 写 --wx/--wy） ——
+   透明度必须常驻本层（不可用动画驱动本层 opacity，fill 会顶到 1）；
+   入场淡出交给印章自身的 stamp-in 在本层透明度内完成。窄屏隐藏保可读。 */
+.auth-watermark {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: min(30rem, 82vw);
+  aspect-ratio: 1;
+  transform: translate3d(var(--wx, 0px), var(--wy, 0px), 0);
+  transition: transform 1.2s var(--ease-out);
+  opacity: 0.05;
+  pointer-events: none;
+}
+.dark .auth-watermark {
+  opacity: 0.06;
+}
+@media (max-width: 767px) {
+  .auth-watermark {
+    display: none;
+  }
+}
+/* 活印铺满水印容器（覆盖组件内联定宽） */
+.auth-watermark-seal {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* —— 状态灯：「服务正常」的去饱和绿，脉冲只在允许动效时 —— */
+.auth-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: hsl(152 44% 40%);
+}
+.dark .auth-status-dot {
+  background: hsl(152 40% 56%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-status-dot {
+    animation: auth-status-pulse 2.6s ease-in-out infinite;
+  }
+}
+@keyframes auth-status-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 hsl(152 44% 40% / 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 5px hsl(152 44% 40% / 0);
+  }
+}
+.dark .auth-status-dot {
+  animation-name: auth-status-pulse-dark;
+}
+@keyframes auth-status-pulse-dark {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 hsl(152 40% 56% / 0.32);
+  }
+  50% {
+    box-shadow: 0 0 0 5px hsl(152 40% 56% / 0);
+  }
+}
+
+/* —— 字段提示签：大写锁定 —— */
+.auth-field-caps {
+  margin-top: 0.45rem;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgb(var(--muted-foreground));
+}
+
+/* —— 按钮下的安全说明（信任信号） —— */
+.auth-assurance {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgb(var(--muted-foreground) / 0.8);
+}
+
+/* —— 抽屉标签：表单卷首的小签 —— */
+.auth-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.34rem 0.8rem 0.34rem 0.65rem;
+  border: 1px solid rgb(var(--border));
+  border-bottom-color: hsl(var(--primary) / 0.55);
+  background: rgb(var(--card));
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: rgb(var(--muted-foreground));
+}
+.auth-tab-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: hsl(var(--primary));
+  flex-shrink: 0;
+}
+/* 窄屏收起抽屉标签（非 layered 的 display 声明压过 Tailwind hidden，须在此收） */
+@media (max-width: 639px) {
+  .auth-tab {
+    display: none;
+  }
+}
+
+/* —— 字段：去盒化，只留一道下划线 —— */
+.auth-field-label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  color: rgb(var(--muted-foreground));
+  transition: color var(--dur-base) var(--ease-out);
+}
+.auth-field:focus-within .auth-field-label {
+  color: hsl(var(--primary));
+}
+.auth-field-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.auth-field-input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgb(var(--border));
+  border-radius: 0;
+  background: transparent;
+  font-size: 0.9375rem;
+  color: rgb(var(--foreground));
+  outline: none;
+  caret-color: hsl(var(--primary));
+  transition: border-color var(--dur-base) var(--ease-out);
+}
+.auth-field-input::placeholder {
+  color: rgb(var(--muted-foreground) / 0.55);
+}
+.auth-field-box:hover .auth-field-input {
+  border-bottom-color: rgb(var(--muted-foreground) / 0.45);
+}
+.auth-field-input:focus {
+  border-bottom-color: transparent;
+}
+/* 聚焦高亮线：自左向右压入一笔墨 */
+.auth-field-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: hsl(var(--primary));
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.45s var(--ease-out);
+}
+.auth-field-box:focus-within .auth-field-line {
+  transform: scaleX(1);
+}
+/* 密码可见切换 */
+.auth-field-eye {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  color: rgb(var(--muted-foreground));
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.auth-field-eye:hover {
+  color: hsl(var(--primary));
+}
+.auth-field-eye:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.auth-field-box:has(.auth-field-eye) .auth-field-input {
+  padding-right: 2.9rem;
+}
+/* 自动填充纸色修正：Chrome 黄底会砸了纸面 */
+.auth-field-input:-webkit-autofill,
+.auth-field-input:-webkit-autofill:hover,
+.auth-field-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px rgb(var(--background)) inset;
+  -webkit-text-fill-color: rgb(var(--foreground));
+  caret-color: rgb(var(--foreground));
+  transition: background-color 99999s ease-in-out 0s;
+}
+.auth-field-error {
+  margin-top: 0.45rem;
+  font-size: 12px;
+  line-height: 1.5;
+  color: rgb(var(--destructive));
+}
+
+/* —— 验证码字段：下划线只属于输入行，签到图装虚线邮戳签 —— */
+.auth-captcha-row {
+  display: flex;
+  align-items: center;
+}
+.auth-captcha-inputwrap {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.auth-captcha-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  letter-spacing: 0.14em;
+}
+.auth-captcha-chip {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 0.85rem;
+  padding: 0.14rem 0.18rem 0.14rem 0.42rem;
+  border: 1px dashed rgb(var(--border));
+  border-radius: var(--radius-sm);
+  background: rgb(var(--muted-foreground) / 0.03);
+}
+.dark .auth-captcha-chip {
+  border-color: rgb(var(--border) / 0.9);
+}
+.auth-captcha-img {
+  display: inline-flex;
+  align-items: center;
+  opacity: 0.92;
+}
+.auth-captcha-img svg {
+  display: block;
+  width: auto;
+  height: 2.1rem;
+}
+.auth-captcha-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  margin-left: 0.12rem;
+  border-radius: 9999px;
+  color: rgb(var(--muted-foreground));
+  transition:
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+.auth-captcha-refresh:hover {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.08);
+}
+.auth-captcha-refresh:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+/* 签发中的占位：轻脉冲防跳版 */
+.auth-captcha-placeholder {
+  width: 3.6rem;
+  height: 1.6rem;
+  border-radius: var(--radius-sm);
+  background: rgb(var(--muted-foreground) / 0.1);
+  animation: auth-captcha-pulse 1.2s ease-in-out infinite;
+}
+@keyframes auth-captcha-pulse {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* —— 墨按钮：宋体宽排 + hover 扫墨 —— */
+.auth-btn {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 3rem;
+  border-radius: var(--radius-sm);
+  background: hsl(var(--primary));
+  color: rgb(var(--primary-foreground));
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1rem;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  cursor: pointer;
+  box-shadow: 0 1px 12px hsl(var(--primary) / 0.16);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+.auth-btn:hover {
+  background: hsl(var(--primary) / 0.9);
+  box-shadow: 0 2px 20px hsl(var(--primary) / 0.26);
+}
+.auth-btn:active {
+  transform: translateY(1px) scale(0.995);
+}
+.auth-btn:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+.auth-btn:disabled {
+  opacity: 0.62;
+  cursor: wait;
+}
+/* 扫墨：一道浅墨自左向右掠过（离场瞬间归位） */
+.auth-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 40%,
+    rgb(var(--primary-foreground) / 0.22) 50%,
+    transparent 60%
+  );
+  transform: translateX(-102%);
+}
+.auth-btn:hover::after {
+  transform: translateX(102%);
+  transition: transform 1s var(--ease-out);
+}
+
+/* —— 提示笺：左侧一笔色线，不用色块盒子 —— */
+.auth-note {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.55rem 0.5rem 0.55rem 0.9rem;
+  border-left: 2px solid;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.auth-note--error {
+  border-color: rgb(var(--destructive));
+  color: rgb(var(--destructive));
+  background: rgb(var(--destructive) / 0.04);
+}
+.auth-note--ok {
+  border-color: hsl(var(--primary));
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.05);
+}
+/* 错误摇头：重挂 key 触发 */
+.auth-shake {
+  animation: auth-shake 0.36s var(--ease-out);
+}
+@keyframes auth-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(-4px);
+  }
+  48% {
+    transform: translateX(3px);
+  }
+  72% {
+    transform: translateX(-2px);
+  }
+}
+
+/* —— 入场编排：错峰淡入（reduced-motion 由全局降为静态终态） —— */
+.auth-d1 {
+  animation-delay: 0.08s;
+}
+.auth-d2 {
+  animation-delay: 0.18s;
+}
+.auth-d3 {
+  animation-delay: 0.28s;
+}
+.auth-d4 {
+  animation-delay: 0.38s;
+}
+.auth-d5 {
+  animation-delay: 0.48s;
+}
+.auth-d6 {
+  animation-delay: 0.6s;
+}
+.auth-d7 {
+  animation-delay: 0.72s;
+}
+.auth-d8 {
+  animation-delay: 0.84s;
 }

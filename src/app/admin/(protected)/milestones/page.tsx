@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { HudPageHeader } from "@/components/admin/hud-page-header";
 import { MilestoneManager } from "@/components/admin/milestone-manager";
 import type { MilestoneListItem } from "@/types";
 
@@ -36,7 +37,7 @@ export default async function AdminMilestonesPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold tracking-tight">重要日期</h1>
+      <HudPageHeader code="13" title="重要日期" sub="纪念日的登录与目标挂靠" />
       <MilestoneManager milestones={list} goals={goals} />
     </div>
   );

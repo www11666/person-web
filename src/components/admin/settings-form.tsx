@@ -136,14 +136,14 @@ export function SettingsForm() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="siteTitle">博客标题</Label>
+            <Label htmlFor="siteTitle">网站标题</Label>
             <Input id="siteTitle" {...register("siteTitle")} />
             {errors.siteTitle && (
               <p className="text-xs text-destructive">{errors.siteTitle.message}</p>
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="siteDescription">博客描述</Label>
+            <Label htmlFor="siteDescription">网站描述</Label>
             <Textarea id="siteDescription" {...register("siteDescription")} />
             {errors.siteDescription && (
               <p className="text-xs text-destructive">{errors.siteDescription.message}</p>

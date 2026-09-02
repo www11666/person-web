@@ -122,9 +122,8 @@ export function TagManager({ tags }: { tags: TagItem[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">共 {tags.length} 个标签</p>
-        <Button onClick={openCreate} size="sm">
+      <div className="flex items-center justify-end">
+        <Button onClick={openCreate} size="sm" className="press">
           <Plus className="h-4 w-4" />
           新建标签
         </Button>
@@ -149,11 +148,25 @@ export function TagManager({ tags }: { tags: TagItem[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {tags.map((tag) => (
-              <TableRow key={tag.id}>
+            {tags.map((tag, index) => (
+              <TableRow
+                key={tag.id}
+                className="console-row ink-rise"
+                style={{ "--rise-i": index } as React.CSSProperties}
+              >
                 <TableCell className="font-medium">#{tag.name}</TableCell>
-                <TableCell className="text-muted-foreground">/{tag.slug}</TableCell>
-                <TableCell>{tag._count.posts}</TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">
+                  /{tag.slug}
+                </TableCell>
+                <TableCell className="font-mono text-xs tabular">
+                  <span
+                    className={
+                      tag._count.posts > 0 ? "text-foreground/85" : "text-muted-foreground/45"
+                    }
+                  >
+                    {tag._count.posts}
+                  </span>
+                </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
                     <Button

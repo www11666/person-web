@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
 import { WallpaperActions } from "@/components/admin/wallpaper-actions";
+import { CountUp } from "@/components/public/count-up";
+import { HudPageHeader } from "@/components/admin/hud-page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -51,9 +53,12 @@ function WallpaperPreview({ type, src, name }: { type: string; src: string; name
   );
 }
 
-function WallpaperCard({ wallpaper }: { wallpaper: Wallpaper }) {
+function WallpaperCard({ wallpaper, index }: { wallpaper: Wallpaper; index: number }) {
   return (
-    <Card className="overflow-hidden">
+    <Card
+      className="hud-panel ink-rise relative overflow-hidden"
+      style={{ "--rise-i": index } as React.CSSProperties}
+    >
       <div className="relative aspect-video bg-muted">
         <WallpaperPreview type={wallpaper.type} src={wallpaper.src} name={wallpaper.name} />
         {wallpaper.enabled && (
@@ -65,7 +70,9 @@ function WallpaperCard({ wallpaper }: { wallpaper: Wallpaper }) {
       <CardContent className="flex items-center justify-between gap-2 py-3">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{wallpaper.name}</p>
-          <p className="text-xs text-muted-foreground">{formatDate(wallpaper.createdAt)}</p>
+          <p className="font-mono text-[11px] tabular text-muted-foreground">
+            {formatDate(wallpaper.createdAt)}
+          </p>
         </div>
         <WallpaperActions
           id={wallpaper.id}
@@ -89,56 +96,92 @@ export default async function AdminWallpapersPage() {
     orderBy: { createdAt: "desc" },
   });
 
+  const enabledCount = wallpapers.filter((w) => w.enabled).length;
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">壁纸背景</h1>
-        <Link href="/admin/wallpapers/new">
-          <Button>
-            <Plus className="h-4 w-4" />
-            添加壁纸
-          </Button>
-        </Link>
-      </div>
+      <HudPageHeader
+        code="09"
+        title="壁纸背景"
+        sub="站点背景墙的片源与轮换"
+        actions={
+          <Link href="/admin/wallpapers/new">
+            <Button className="press">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              添加壁纸
+            </Button>
+          </Link>
+        }
+      />
 
       {wallpapers.length === 0 ? (
-        <Card>
-          <CardContent className="py-16 text-center text-muted-foreground">
-            <WallpaperIcon className="mx-auto mb-3 h-10 w-10 opacity-30" />
-            <p>还没有壁纸，点击「添加壁纸」上传 Wallpaper Engine 壁纸</p>
-            <p className="mt-1 text-xs">支持视频壁纸（MP4 / WebM）、GIF 壁纸与网页壁纸（zip）</p>
+        <Card className="hud-panel relative">
+          <CardContent className="flex flex-col items-center gap-3 py-16">
+            <WallpaperIcon className="h-6 w-6 text-muted-foreground/30" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">还没有壁纸，背景墙从这里开始</p>
+            <p className="text-xs text-muted-foreground/70">
+              支持视频壁纸（MP4 / WebM）、GIF 壁纸与网页壁纸（zip）
+            </p>
+            <Link
+              href="/admin/wallpapers/new"
+              className="underline-accent text-sm text-primary transition-colors hover:text-primary/80"
+            >
+              添加第一张壁纸
+            </Link>
           </CardContent>
         </Card>
       ) : (
-        GROUPS.map(({ type, title, hint, addKind }) => {
-          const items = wallpapers.filter((w) => w.type === type);
-          if (items.length === 0) return null;
-          return (
-            <section key={type} className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-3">
-                <div className="flex items-baseline gap-2">
-                  <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-                  <span className="text-xs text-muted-foreground">{items.length} 项</span>
-                </div>
-                <div className="flex items-baseline gap-3">
-                  <span className="text-xs text-muted-foreground">{hint}</span>
+        <>
+          <Card className="hud-panel ink-rise relative">
+            <CardContent className="flex flex-wrap items-baseline gap-x-6 gap-y-1 px-5 py-4">
+              <span className="flex items-baseline gap-2.5">
+                <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">00</span>
+                <span className="font-display text-base font-semibold">馆藏总览</span>
+              </span>
+              <span className="text-xs text-muted-foreground">
+                共 <CountUp value={String(wallpapers.length)} className="font-mono tabular" /> 张
+              </span>
+              <span className="text-xs text-muted-foreground">
+                使用中 <CountUp value={String(enabledCount)} className="font-mono tabular" /> 张
+              </span>
+            </CardContent>
+          </Card>
+          {GROUPS.map(({ type, title, hint, addKind }, groupIndex) => {
+            const items = wallpapers.filter((w) => w.type === type);
+            if (items.length === 0) return null;
+            return (
+              <section key={type} className="flex flex-col gap-4">
+                <div className="flex flex-wrap items-baseline gap-2.5 border-b border-border pb-3">
+                  <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">
+                    {String(groupIndex + 1).padStart(2, "0")}
+                  </span>
+                  <h2 className="font-display text-base font-semibold">{title}</h2>
+                  <span className="font-mono text-xs tabular text-muted-foreground">
+                    {items.length} 项
+                  </span>
+                  <span className="ml-auto hidden text-xs text-muted-foreground md:block">
+                    {hint}
+                  </span>
                   <Link
                     href={addKind ? `/admin/wallpapers/new?kind=${addKind}` : "/admin/wallpapers/new"}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                    className="shrink-0 text-xs text-muted-foreground transition-colors hover:text-primary"
                   >
-                    <Plus className="h-3 w-3" />
                     添加
                   </Link>
                 </div>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {items.map((wallpaper) => (
-                  <WallpaperCard key={wallpaper.id} wallpaper={wallpaper} />
-                ))}
-              </div>
-            </section>
-          );
-        })
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  {items.map((wallpaper, index) => (
+                    <WallpaperCard
+                      key={wallpaper.id}
+                      wallpaper={wallpaper}
+                      index={index}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </>
       )}
     </div>
   );

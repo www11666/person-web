@@ -74,8 +74,12 @@ export function CommentList({ comments }: { comments: AdminComment[] }) {
 
   return (
     <ul className="flex flex-col gap-3">
-      {comments.map((c) => (
-        <li key={c.id} className="rounded-lg border border-border p-4">
+      {comments.map((c, index) => (
+        <li
+          key={c.id}
+          className="ink-rise rounded-lg border border-border p-4 transition-colors duration-300 hover:border-primary/30"
+          style={{ "--rise-i": index } as React.CSSProperties}
+        >
           <div className="mb-1 flex flex-wrap items-center gap-2 text-sm">
             <span className="font-medium">{c.nickname}</span>
             <Badge variant={c.isApproved ? "success" : "secondary"}>

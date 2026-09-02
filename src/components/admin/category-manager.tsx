@@ -143,9 +143,8 @@ export function CategoryManager({ categories }: { categories: CategoryItem[] }) 
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">共 {categories.length} 个分类</p>
-        <Button onClick={openCreate} size="sm">
+      <div className="flex items-center justify-end">
+        <Button onClick={openCreate} size="sm" className="press">
           <Plus className="h-4 w-4" />
           新建分类
         </Button>
@@ -171,14 +170,30 @@ export function CategoryManager({ categories }: { categories: CategoryItem[] }) 
             </TableRow>
           </TableHeader>
           <TableBody>
-            {categories.map((category) => (
-              <TableRow key={category.id}>
+            {categories.map((category, index) => (
+              <TableRow
+                key={category.id}
+                className="console-row ink-rise"
+                style={{ "--rise-i": index } as React.CSSProperties}
+              >
                 <TableCell className="font-medium">{category.name}</TableCell>
-                <TableCell className="text-muted-foreground">/{category.slug}</TableCell>
+                <TableCell className="font-mono text-xs text-muted-foreground">
+                  /{category.slug}
+                </TableCell>
                 <TableCell className="max-w-[260px] truncate text-muted-foreground">
                   {category.description || "—"}
                 </TableCell>
-                <TableCell>{category._count.posts}</TableCell>
+                <TableCell className="font-mono text-xs tabular">
+                  <span
+                    className={
+                      category._count.posts > 0
+                        ? "text-foreground/85"
+                        : "text-muted-foreground/45"
+                    }
+                  >
+                    {category._count.posts}
+                  </span>
+                </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">
                     <Button
