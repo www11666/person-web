@@ -34,7 +34,7 @@ function buildRiverPath(pts: RiverPoint[]): string {
 export function RiverLine({
   containerRef,
 }: {
-  containerRef: { readonly current: HTMLDivElement | null };
+  containerRef: { readonly current: HTMLElement | null };
 }) {
   const [d, setD] = useState("");
 
@@ -44,6 +44,11 @@ export function RiverLine({
 
     let raf = 0;
     function measure() {
+      /* 分支暂被 display:none 藏起（竖/横双布局并存）时量出的全是 0，不画 */
+      if (container!.offsetWidth === 0) {
+        setD("");
+        return;
+      }
       const crect = container!.getBoundingClientRect();
       const nodes = container!.querySelectorAll<HTMLElement>("[data-river-node]");
       const pts = Array.from(nodes, (el) => {
