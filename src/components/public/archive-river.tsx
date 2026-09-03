@@ -39,37 +39,45 @@ export function RiverLine({
   const [d, setD] = useState("");
 
   useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
     let raf = 0;
+    let ro: ResizeObserver | null = null;
+
+    /* 量测合并进 rAF，避免 ResizeObserver 连触发连算 */
+    function schedule() {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(measure);
+    }
     function measure() {
+      const container = containerRef.current;
       /* 分支暂被 display:none 藏起（竖/横双布局并存）时量出的全是 0，不画 */
-      if (container!.offsetWidth === 0) {
+      if (!container || container.offsetWidth === 0) {
         setD("");
         return;
       }
-      const crect = container!.getBoundingClientRect();
-      const nodes = container!.querySelectorAll<HTMLElement>("[data-river-node]");
+      const crect = container.getBoundingClientRect();
+      const nodes = container.querySelectorAll<HTMLElement>("[data-river-node]");
       const pts = Array.from(nodes, (el) => {
         const r = el.getBoundingClientRect();
         return { x: r.left + r.width / 2 - crect.left, y: r.top + r.height / 2 - crect.top };
       });
       setD(pts.length >= 2 ? buildRiverPath(pts) : "");
     }
-    /* 量测合并进 rAF，避免 ResizeObserver 连触发连算 */
-    function schedule() {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(measure);
+    /* 生产水合时容器 ref 可能比本组件的布局 effect 晚一拍挂上，effect 只跑一次
+       不能等它：逐帧重探，容器就位后再观察尺寸并首测（纯装饰，未就位则不画） */
+    function seek(attempt: number) {
+      const container = containerRef.current;
+      if (container) {
+        ro = new ResizeObserver(schedule);
+        ro.observe(container);
+        document.fonts?.ready.then(schedule).catch(() => {});
+        schedule();
+        return;
+      }
+      if (attempt < 600) raf = requestAnimationFrame(() => seek(attempt + 1));
     }
-
-    schedule();
-    /* 字体换装（思源宋异步）与容器高度变化都会挪动节点 */
-    const ro = new ResizeObserver(schedule);
-    ro.observe(container);
-    document.fonts?.ready.then(schedule).catch(() => {});
+    seek(0);
     return () => {
-      ro.disconnect();
+      ro?.disconnect();
       cancelAnimationFrame(raf);
     };
   }, [containerRef]);
