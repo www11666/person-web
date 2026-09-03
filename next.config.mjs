@@ -20,6 +20,7 @@ const nextConfig = {
       { source: "/project", destination: "/u/admin/project", permanent: true },
       { source: "/note", destination: "/u/admin/note", permanent: true },
       { source: "/friend", destination: "/u/admin/friend", permanent: true },
+      { source: "/music", destination: "/u/admin/music", permanent: true },
       { source: "/rss.xml", destination: "/u/admin/rss.xml", permanent: true },
     ];
   },

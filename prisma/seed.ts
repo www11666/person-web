@@ -7,6 +7,7 @@
  * - 创建默认分类与标签
  * - 创建一篇示例文章（演示 Markdown 表格 / 任务列表 / 代码高亮 / TOC）
  * - 创建站点设置单例
+ * - 创建「曲水」示例曲目签（网易云 outchain + QQ 音乐官方外链播放器，纯外链音源）
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -212,6 +213,77 @@ async function main() {
       ],
     });
     console.log("示例友链已创建");
+  }
+
+  // 8. 曲水 · 曲目签示例（仅在不存在任何曲目签时创建）
+  //    纯外链音源：网易云 outchain 单曲播放器（66px）+ QQ 音乐官方 share.html（120px）。
+  //    曲目 ID / songmid / 封面地址均已逐一验证可达（2026-09）。
+  const tuneCount = await prisma.tune.count();
+  if (tuneCount === 0) {
+    await prisma.tune.createMany({
+      data: [
+        {
+          title: "晴天",
+          artist: "周杰伦",
+          note: "等一个放晴的下午，把从前重听一遍。",
+          link: "https://music.163.com/song?id=186016",
+          provider: "netease",
+          embedUrl: "https://music.163.com/outchain/player?type=2&id=186016&auto=0&height=66",
+          cover: "https://p1.music.126.net/ZGffiDQZrGj5s_hnR1CNbg==/109951165566379710.jpg",
+          sortOrder: 10,
+          userId: admin.id,
+        },
+        {
+          title: "平凡之路",
+          artist: "朴树",
+          note: "跨过山和大海，答案还在路上。",
+          link: "https://music.163.com/song?id=28815250",
+          provider: "netease",
+          embedUrl: "https://music.163.com/outchain/player?type=2&id=28815250&auto=0&height=66",
+          cover: "https://p1.music.126.net/W_5XiCv3rGS1-J7EXpHSCQ==/18885211718782327.jpg",
+          sortOrder: 20,
+          userId: admin.id,
+        },
+        {
+          title: "成都",
+          artist: "赵雷",
+          note: "玉林路的尽头，一盏没喝完的酒。",
+          link: "https://music.163.com/song?id=436514312",
+          provider: "netease",
+          embedUrl: "https://music.163.com/outchain/player?type=2&id=436514312&auto=0&height=66",
+          cover: "https://p1.music.126.net/34YW1QtKxJ_3YnX9ZzKhzw==/2946691234868155.jpg",
+          sortOrder: 30,
+          userId: admin.id,
+        },
+        {
+          title: "光年之外",
+          artist: "G.E.M. 邓紫棋",
+          note: "缘分落地生根，声音越过光年。",
+          link: "https://y.qq.com/n/ryqq/songDetail/002E3MtF0IAMMY",
+          provider: "qqmusic",
+          embedUrl:
+            "https://i.y.qq.com/n2/m/outchain/player/share.html?songmid=002E3MtF0IAMMY",
+          cover:
+            "https://y.gtimg.cn/music/photo_new/T002R500x500M000001mTkmb4GJlh4.jpg",
+          sortOrder: 40,
+          userId: admin.id,
+        },
+        {
+          title: "海阔天空",
+          artist: "Beyond",
+          note: "原谅这一生不羁，也原谅今天的自己。",
+          link: "https://music.163.com/song?id=347230",
+          provider: "netease",
+          embedUrl: "https://music.163.com/outchain/player?type=2&id=347230&auto=0&height=66",
+          cover: "https://p2.music.126.net/iAwVf8ag_45csIUuh1wSZg==/109951168912558470.jpg",
+          sortOrder: 50,
+          userId: admin.id,
+        },
+      ],
+    });
+    console.log("曲水示例曲目签已创建");
+  } else {
+    console.log("已存在曲目签，跳过曲水示例创建");
   }
 
   console.log("数据库初始化完成 ✓");

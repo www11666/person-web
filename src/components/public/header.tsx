@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { label: "归档", href: "/archive" },
   { label: "杂谈", href: "/essay" },
   { label: "项目", href: "/project" },
+  { label: "曲水", href: "/music" },
   { label: "说说", href: "/note" },
   { label: "友链", href: "/friend" },
   { label: "标签", href: "/tag" },

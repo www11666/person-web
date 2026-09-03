@@ -30,6 +30,7 @@ model User {
   notes       Note[]
   friends     Friend[]
   tracks      Track[]
+  tunes       Tune[]
   photos      Photo[]
   wallpapers  Wallpaper[]
   goals       Goal[]
@@ -194,6 +195,26 @@ model Track {
 
   @@index([userId])
   @@index([sortOrder])
+}
+
+// 曲水 · 曲目签：题名/艺人/一句按语/官方外链 + 外链播放器（网易云 outchain 或 QQ 音乐 iframe）
+// 纯外链音源不落地音频；provider: "netease" | "qqmusic" | "none"，应用层 zod/常量约束
+model Tune {
+  id        String   @id @default(cuid())
+  title     String
+  artist    String
+  note      String?
+  link      String?
+  provider  String   @default("none")
+  embedUrl  String?
+  cover     String?
+  sortOrder Int      @default(0)
+  userId    String
+  owner     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, sortOrder])
 }
 
 model Photo {
