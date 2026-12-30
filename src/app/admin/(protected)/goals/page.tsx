@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { CheckCircle2, Flag, Gauge, Plus, Target } from "lucide-react";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
@@ -23,11 +22,10 @@ import {
 export const metadata = { title: "目标管理" };
 
 export default async function AdminGoalsPage() {
-  const session = await getServerSession(authOptions);
+  const session = await requireUser();
   if (!session) redirect("/login");
 
-  const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+  const userScope = { userId: session.user.id };
 
   const goals = await prisma.goal.findMany({
     where: { ...userScope },

@@ -1,3 +1,4 @@
+import { PublicShareControl } from "@/components/admin/public-share-control";
 import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -10,20 +11,17 @@ export const metadata = {
 };
 
 export default async function EditEssayPage({
-  params,
+  params: routeParams,
 }: {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }) {
+  const params = await routeParams;
   const session = await getServerSession(authOptions);
   if (!session) notFound();
 
-  // 归属校验：USER 只能编辑自己的杂谈，ADMIN 可编辑任意杂谈
   const post = await prisma.post.findFirst({
-    where:
-      session.user.role === "ADMIN"
-        ? { id: params.id, type: "ESSAY" }
-        : { id: params.id, authorId: session.user.id, type: "ESSAY" },
-    include: { tags: { select: { tagId: true } } },
+    where: { id: params.id, authorId: session.user.id, type: "ESSAY" },
+    include: { publicShare: { select: { token: true } }, tags: { select: { tagId: true } } },
   });
   if (!post) notFound();
 
@@ -59,6 +57,7 @@ export default async function EditEssayPage({
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold tracking-tight">编辑杂谈</h1>
       <PostForm categories={categories} tags={tags} post={formPost} type="ESSAY" />
+      {post.authorId === session.user.id && <PublicShareControl kind="post" id={post.id} token={post.publicShare?.token ?? null} published={post.status === "PUBLISHED" && !!post.publishedAt && post.publishedAt <= new Date()} />}
     </div>
   );
 }

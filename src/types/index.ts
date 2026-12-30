@@ -58,6 +58,7 @@ export interface ProjectListItem {
   id: string;
   title: string;
   description: string;
+  details: string;
   coverImage: string | null;
   link: string | null;
   repo: string | null;
@@ -105,6 +106,7 @@ export interface TrackListItem {
   id: string;
   title: string;
   artist: string;
+  note: string | null;
   album: string | null;
   cover: string | null;
   src: string;
@@ -126,7 +128,7 @@ export interface PhotoListItem {
 }
 
 /** 壁纸类型（数据库以 String 存储，应用层校验约束） */
-export const WALLPAPER_TYPES = ["video", "web", "gif"] as const;
+export const WALLPAPER_TYPES = ["video", "web", "gif", "image"] as const;
 
 export type WallpaperType = (typeof WALLPAPER_TYPES)[number];
 

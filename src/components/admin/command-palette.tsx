@@ -95,11 +95,15 @@ export function CommandPalette() {
   // 打开时复位并聚焦；路由变化自动收起
   useEffect(() => {
     if (paletteOpen) {
+      const trigger = document.activeElement;
       setQuery("");
       setActive(0);
       // 等面板挂载后再聚焦，避免与快捷键的 preventDefault 竞争
       const t = setTimeout(() => inputRef.current?.focus(), 0);
-      return () => clearTimeout(t);
+      return () => {
+        clearTimeout(t);
+        if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+      };
     }
   }, [paletteOpen]);
 
@@ -112,9 +116,13 @@ export function CommandPalette() {
   }
 
   function onInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "ArrowDown") {
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === "Tab") {
       e.preventDefault();
-      setActive((i) => Math.min(i + 1, filtered.length - 1));
+      inputRef.current?.focus();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((i) => Math.max(0, Math.min(i + 1, filtered.length - 1)));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActive((i) => Math.max(i - 1, 0));
@@ -162,6 +170,8 @@ export function CommandPalette() {
             onKeyDown={onInputKeyDown}
             placeholder="输入指令或模块名…"
             aria-label="检索指令"
+            role="combobox" aria-controls="admin-command-list" aria-expanded="true"
+            aria-activedescendant={filtered[active] ? "admin-command-" + active : undefined}
             className="h-12 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
           />
           <kbd className="hidden shrink-0 rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-muted-foreground sm:block">
@@ -170,14 +180,14 @@ export function CommandPalette() {
         </div>
 
         {/* 指令列表 */}
-        <div ref={listRef} className="max-h-[46vh] overflow-y-auto p-2" role="listbox" aria-label="指令列表">
+        <div id="admin-command-list" ref={listRef} className="max-h-[46vh] overflow-y-auto p-2" role="listbox" aria-label="指令列表">
           {filtered.length === 0 ? (
             <p className="px-3 py-8 text-center font-mono text-xs tracking-widest text-muted-foreground">
               无匹配指令
             </p>
           ) : (
             filtered.map((command, index) => (
-              <div key={command.key} data-index={index} role="option" aria-selected={index === active}>
+              <div id={"admin-command-" + index} key={command.key} data-index={index} role="option" aria-selected={index === active}>
                 <button
                   type="button"
                   tabIndex={-1}

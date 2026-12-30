@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser, toPostListItems } from "@/lib/site";
-import { PageHeader } from "@/components/public/page-header";
+import { CollectionHeader } from "@/components/public/collection-header";
 import { PostCard } from "@/components/public/post-card";
 import { EmptyState } from "@/components/ui/empty-state";
+
+import { getPagination } from "@/lib/utils";
+import { Pagination } from "@/components/public/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -13,13 +16,21 @@ export const metadata: Metadata = {
   description: "随笔、思考与杂记",
 };
 
-export default async function EssayPage({ params }: { params: { username: string } }) {
+export default async function EssayPage({ params: routeParams, searchParams: queryParams }: { params: Promise<{ username: string }>; searchParams: Promise<{ page?: string }> }) {
+  const params = await routeParams;
+  const searchParams = await queryParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
+  const where = { type: "ESSAY", status: "PUBLISHED", publishedAt: { lte: new Date() }, authorId: user.id } as const;
+  const total = await prisma.post.count({ where });
+  const requested = Number(searchParams.page);
+  const { page, totalPages } = getPagination(total, Number.isSafeInteger(requested) ? requested : 1, 10);
   const essays = await prisma.post.findMany({
-    where: { type: "ESSAY", status: "PUBLISHED", publishedAt: { not: null }, authorId: user.id },
-    orderBy: { publishedAt: "desc" },
+    where,
+    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+    skip: (page - 1) * 10,
+    take: 10,
     select: {
       id: true,
       title: true,
@@ -36,10 +47,10 @@ export default async function EssayPage({ params }: { params: { username: string
 
   return (
     <div className="flex flex-col gap-10">
-      <PageHeader title="杂谈" description="随笔、思考与杂记" />
+      <CollectionHeader section="essay" ownerId={user.id} description={`随笔与思考 · 共 ${total} 篇`} />
 
       {essays.length === 0 ? (
-        <EmptyState title="暂无杂谈" description="敬请期待" />
+        <EmptyState title="暂无杂谈" />
       ) : (
         <div className="flex flex-col divide-y divide-border border-y border-border">
           {toPostListItems(essays).map((essay, i) => (
@@ -47,11 +58,12 @@ export default async function EssayPage({ params }: { params: { username: string
               key={essay.id}
               post={essay}
               hrefPrefix={`/u/${user.username}/essay`}
-              index={i}
+              index={(page - 1) * 10 + i}
             />
           ))}
         </div>
       )}
+      <Pagination currentPage={page} totalPages={totalPages} basePath={`/u/${user.username}/essay`} />
     </div>
   );
 }

@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "说说", description: "碎碎念与日常" };
 
-export default async function NotePage({ params }: { params: { username: string } }) {
+export default async function NotePage({ params: routeParams }: { params: Promise<{ username: string }> }) {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 

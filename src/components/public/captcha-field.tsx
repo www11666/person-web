@@ -1,24 +1,20 @@
 "use client";
 
 import { forwardRef, type InputHTMLAttributes } from "react";
-import { RotateCcw } from "lucide-react";
 
-/**
- * 认证扉页的图形验证码字段：复用 auth-field 的 mono 小签 + 下划线语汇，
- * 下划线只属于输入行；签到图装进右端虚线邮戳签（服务端内联 SVG，
- * currentColor 随明暗主题）。签图与刷新由表单组件持有（失败后需整组重签），
- * 本件只负责展示与录入。
- */
+
 interface CaptchaFieldProps extends InputHTMLAttributes<HTMLInputElement> {
   label: string;
   /** 服务端签发的内联 SVG；null = 签发中 */
   svg: string | null;
   onRefresh: () => void;
   error?: string;
+  loadError?: string | null;
+  refreshDisabled?: boolean;
 }
 
 export const CaptchaField = forwardRef<HTMLInputElement, CaptchaFieldProps>(
-  function CaptchaField({ label, svg, onRefresh, error, id, ...props }, ref) {
+  function CaptchaField({ label, svg, onRefresh, error, loadError, refreshDisabled, id, ...props }, ref) {
     return (
       <div className="auth-field">
         <label htmlFor={id} className="auth-field-label">
@@ -36,7 +32,7 @@ export const CaptchaField = forwardRef<HTMLInputElement, CaptchaFieldProps>(
               autoCapitalize="characters"
               spellCheck={false}
               aria-invalid={error ? true : undefined}
-              aria-describedby={error ? `${id}-error` : undefined}
+              aria-describedby={error || loadError ? `${id}-error` : undefined}
               {...props}
             />
             <span className="auth-field-line" aria-hidden="true" />
@@ -58,15 +54,16 @@ export const CaptchaField = forwardRef<HTMLInputElement, CaptchaFieldProps>(
               type="button"
               className="auth-captcha-refresh"
               onClick={onRefresh}
+              disabled={refreshDisabled}
               aria-label="换一张验证码"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              换一张
             </button>
           </span>
         </div>
-        {error && (
-          <p id={`${id}-error`} className="auth-field-error">
-            {error}
+        {(loadError || error) && (
+          <p id={`${id}-error`} className="auth-field-error" role={loadError ? "alert" : undefined}>
+            {loadError || error}
           </p>
         )}
       </div>

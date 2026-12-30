@@ -1,7 +1,8 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { storeUpload } from "@/lib/store-upload";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { ok, fail, requireUser } from "@/lib/api";
+import { createHash } from "node:crypto";
+import { ok, fail, requireUser, readUploadForm } from "@/lib/api";
 
 const MAX_SIZE = 50 * 1024 * 1024; // 50MB
 const MAX_BODY_SIZE = MAX_SIZE + 1024 * 1024;
@@ -58,9 +59,11 @@ export async function POST(request: Request) {
       return fail("音频文件不能超过 50MB", 413);
     }
 
-    const formData = await request.formData();
+    const upload = await readUploadForm(request, MAX_BODY_SIZE);
+    if (!upload.ok) return upload.response;
+    const formData = upload.data;
     const file = formData.get("file");
-    if (!(file instanceof File)) {
+    if (!file || typeof file === "string") {
       return fail("请选择要上传的音频文件", 400);
     }
 
@@ -74,14 +77,14 @@ export async function POST(request: Request) {
       return fail("仅支持 MP3 / WAV / OGG / FLAC 格式的音频", 400);
     }
 
-    const filename = `${Date.now()}-${randomUUID()}.${extension}`;
+    const filename = `${createHash("sha256").update(bytes).digest("hex")}.${extension}`;
     const uploadDir = path.join(process.cwd(), "public", "uploads", userId, "audio");
     const filePath = path.join(uploadDir, filename);
 
     await mkdir(uploadDir, { recursive: true });
-    await writeFile(filePath, bytes);
+    const duplicate = await storeUpload(filePath, bytes);
 
-    return ok({ url: `/uploads/${userId}/audio/${filename}`, filename }, { status: 201 });
+    return ok({ url: `/uploads/${userId}/audio/${filename}`, filename, duplicate }, { status: 201 });
   } catch (error) {
     console.error("音频上传失败：", error);
     return fail("上传失败，请稍后重试", 500);

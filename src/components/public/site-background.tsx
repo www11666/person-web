@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { InkWallpaper } from "@/components/brand/ink-wallpaper";
+import { buildWallpaperScenes, getWallpaperPlayback, type WallpaperEnvironment } from "@/lib/wallpaper-state";
+import { readWallpaperHidden, subscribeWallpaperHidden } from "@/lib/wallpaper-pref";
 
 export type SiteWallpaper = {
   type: string;
@@ -46,7 +48,7 @@ const STAMP_SPOT_DEFAULT: StampSpot = { x: 88, y: 50 };
  * 洗牌/落位在 useState 初值（确定性）渲染后、上屏前（useIsoLayoutEffect）完成，
  * SSR 与客户端首帧一致无 hydration 告警，随机结果也不产生可见闪动。
  */
-function StampCluster({ gifs }: { gifs: SiteWallpaper[] }) {
+function StampCluster({ gifs, onError }: { gifs: SiteWallpaper[]; onError: (src: string) => void }) {
   const [items, setItems] = useState(gifs);
   const [spots, setSpots] = useState<StampSpot[]>(() =>
     gifs.map(() => STAMP_SPOT_DEFAULT),
@@ -79,6 +81,7 @@ function StampCluster({ gifs }: { gifs: SiteWallpaper[] }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={gif.src}
+            onError={() => onError(gif.src)}
             alt=""
             style={{ animationDelay: `${i * 180}ms` }}
             className="site-bg-stamp site-bg-enter site-bg-motion pointer-events-none"
@@ -89,144 +92,100 @@ function StampCluster({ gifs }: { gifs: SiteWallpaper[] }) {
   );
 }
 
-/**
- * 轮换「场景」：全屏视频/网页壁纸各算一场；全部启用的 GIF 打包成一场「画片群」。
- * 场景互斥——同一时刻要么全屏层、要么页边画片群，定时随机轮换（不与当前重复）。
- */
-type Scene = { kind: "motion"; index: number } | { kind: "gif-cluster" };
-
-/**
- * 全站动态背景（Wallpaper Engine）：
- *  - 无启用壁纸 → 生成式墨纹（原行为）；
- *  - video → 全屏静音循环视频；标签页隐藏时暂停（对齐墨纹停帧行为）；
- *  - web  → sandbox iframe（无 allow-same-origin，第三方 JS 触不到主站会话）；
- *  - gif  → 「画片群」：小图放大必糊，故所有启用的 GIF 一起以原始比例
- *           散布页边——每张独立随机落位，缓慢浮动摇曳；顺序与落位均随机，
- *           每次轮到该场景重新洗牌、各自平滑挪位（.site-bg-stamp 浮动动画）。
- * 首场由服务端随机定（initialIndex），SSR 直出无闪烁；之后客户端接力轮换。
- * reduced-motion：动效层由 CSS（.site-bg-motion）隐藏，露出海报静帧
- * （.site-bg-still）或底下的墨纹；墨纹组件自身也只画一帧。
- * 纸感蒙层伴随壁纸常驻（静帧同样压着正文，可读性蒙层不能少）。
- */
-export function SiteBackground({
-  wallpapers,
-  initialIndex,
-}: {
-  wallpapers: SiteWallpaper[];
-  initialIndex: number;
-}) {
+/** 单独读取环境后再挂载媒体，避免关闭/减少动态效果时预先下载视频。 */
+export function SiteBackground({ wallpapers, initialIndex }: { wallpapers: SiteWallpaper[]; initialIndex: number }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [environment, setEnvironment] = useState<WallpaperEnvironment>({ ready: false, hidden: false, reducedMotion: false, visible: true });
+  const [wide, setWide] = useState(false);
+  const [failed, setFailed] = useState<Set<string>>(() => new Set());
+  const [currentSrc, setCurrentSrc] = useState(wallpapers[initialIndex]?.src ?? "");
 
-  // reduced-motion：不挂载任何动态壁纸源（视频/iframe/GIF 画片），
-  // 而不是只靠 CSS 藏起来——否则视频照常全量缓冲播放、GIF 照常解码动画
-  const [reducedMotion, setReducedMotion] = useState(false);
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const large = window.matchMedia("(min-width: 1680px)");
+    const sync = () => {
+      setEnvironment({ ready: true, hidden: readWallpaperHidden(), reducedMotion: reduced.matches, visible: !document.hidden });
+      setWide(large.matches);
+    };
+    sync();
+    const unsubscribe = subscribeWallpaperHidden(sync);
+    reduced.addEventListener("change", sync);
+    large.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      unsubscribe();
+      reduced.removeEventListener("change", sync);
+      large.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
 
-  // 画片群素材（该场景下全部同屏）；全屏层素材各算一场
-  const gifs = wallpapers.filter((w) => w.type === "gif");
-  const scenes: Scene[] = [
-    ...wallpapers
-      .map((wallpaper, index) => ({ wallpaper, index }))
-      .filter(({ wallpaper }) => wallpaper.type === "video" || wallpaper.type === "web")
-      .map(({ index }) => ({ kind: "motion", index }) as Scene),
-    ...(gifs.length > 0 ? [{ kind: "gif-cluster" } as Scene] : []),
-  ];
+  const scenes = useMemo(() => buildWallpaperScenes(wallpapers, wide, failed), [wallpapers, wide, failed]);
+  const scene = scenes.find(item => item.src === currentSrc || item.items?.some(gif => gif.src === currentSrc)) ?? scenes[0] ?? null;
+  const playback = getWallpaperPlayback(environment);
+  const showPoster = Boolean(playback.showPoster && scene?.poster);
+  const showImage = environment.ready && !environment.hidden && scene?.kind === "image";
+  const showVideo = Boolean(playback.mountVideo && scene?.kind === "video");
+  const showAnimated = Boolean(playback.mountAnimated && scene && scene.kind !== "video" && scene.kind !== "image");
+  const hasVisual = showImage || showPoster || showVideo || showAnimated;
 
-  // 服务端随机 initialIndex 落在 gif 上 → 首场即画片群（SSR 与客户端同构推导）
-  const [pos, setPos] = useState(() => {
-    const scenePos = scenes.findIndex((scene) =>
-      scene.kind === "motion" ? scene.index === initialIndex : wallpapers[initialIndex]?.type === "gif",
-    );
-    return scenePos >= 0 ? scenePos : 0;
-  });
-  const scene = scenes[pos] ?? null;
-  const motion = scene?.kind === "motion" ? wallpapers[scene.index] : null;
-
-  // 定时轮换：随机换一场并避开当前（仅一场时不空转）
   useEffect(() => {
-    if (scenes.length < 2) return;
+    if (!playback.rotate || scenes.length < 2) return;
     const timer = setInterval(() => {
-      setPos((cur) => {
-        let next = cur;
-        while (next === cur) {
-          next = Math.floor(Math.random() * scenes.length);
-        }
-        return next;
-      });
+      const current = scenes.indexOf(scene!);
+      // 从其余 N-1 场景均匀选一张，无 while 随机重试。
+      const offset = 1 + Math.floor(Math.random() * (scenes.length - 1));
+      setCurrentSrc(scenes[(current + offset) % scenes.length].src);
     }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [scenes.length]);
+  }, [playback.rotate, scenes, scene]);
 
   useEffect(() => {
-    if (motion?.type !== "video") return;
-    function onVisibility() {
-      const video = videoRef.current;
-      if (!video) return;
-      if (document.hidden) {
-        video.pause();
-      } else {
-        void video.play().catch(() => {});
-      }
-    }
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [motion?.type]);
+    const video = videoRef.current;
+    if (!video) return;
+    if (playback.playVideo) void video.play().catch(() => {});
+    else video.pause();
+    return () => video.pause();
+  }, [scene?.src, showVideo, playback.playVideo]);
 
-  const hasWallpaper = scene !== null;
-  const scrim = hasWallpaper ? <div aria-hidden="true" className="bg-scrim" /> : null;
+  useEffect(() => {
+    document.documentElement.classList.toggle("wp-active", hasVisual);
+    return () => document.documentElement.classList.remove("wp-active");
+  }, [hasVisual]);
+
+  function failSource(src: string) {
+    setFailed(previous => new Set(previous).add(src));
+  }
 
   return (
     <>
-      <InkWallpaper />
-      {motion?.type === "video" && !reducedMotion && (
-        <>
-          <video
-            key={motion.src}
-            ref={videoRef}
-            src={motion.src}
-            poster={motion.poster ?? undefined}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload="metadata"
-            aria-hidden="true"
-            className="site-bg site-bg-enter site-bg-motion pointer-events-none"
-          />
-          {motion.poster && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={motion.poster}
-              alt=""
-              aria-hidden="true"
-              className="site-bg site-bg-still pointer-events-none"
-            />
-          )}
-        </>
+      {!hasVisual && <InkWallpaper />}
+      {showImage && scene && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={scene.src} alt="" aria-hidden="true" onError={() => failSource(scene.src)} className="site-bg pointer-events-none" />
       )}
-      {motion?.type === "web" && !reducedMotion && (
-        <iframe
-          key={motion.src}
-          src={motion.src}
-          title="动态壁纸"
-          sandbox="allow-scripts"
-          aria-hidden="true"
-          className="site-bg site-bg-enter site-bg-motion pointer-events-none"
-        />
+      {showVideo && scene && (
+        <video key={scene.src} ref={videoRef} src={scene.src} poster={scene.poster ?? undefined}
+          autoPlay={playback.playVideo} muted loop playsInline preload="metadata" aria-hidden="true"
+          onError={() => failSource(scene.src)} className="site-bg site-bg-enter site-bg-motion pointer-events-none" />
       )}
-      {scrim}
-      {scene?.kind === "gif-cluster" && !reducedMotion && (
-        // 小尺寸 GIF「画片群」：全部启用项一起上场（放大铺满必糊），
-        // 每张独立随机落位散布页边，逐张淡入 + 浮动摇曳；
-        // 顺序与落位每次出现都重新随机。
-        <StampCluster gifs={gifs} />
+      {showPoster && scene?.poster && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={scene.poster} alt="" aria-hidden="true" onError={() => failSource(scene.src)} className="site-bg pointer-events-none" />
       )}
+      {showAnimated && scene?.kind === "web" && (
+        <iframe key={scene.src} src={scene.src} title="动态壁纸" sandbox="allow-scripts" tabIndex={-1}
+          aria-hidden="true" onError={() => failSource(scene.src)} className="site-bg site-bg-enter site-bg-motion pointer-events-none" />
+      )}
+      {showAnimated && scene?.kind === "gif" && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img key={scene.src} src={scene.src} alt="" aria-hidden="true" onError={() => failSource(scene.src)}
+          className="site-bg-gif site-bg-enter site-bg-motion pointer-events-none" />
+      )}
+      {showAnimated && scene?.kind === "gif-cluster" && (
+        <StampCluster key={scene.items?.map(item => item.src).join("|")} gifs={scene.items ?? []} onError={failSource} />
+      )}
+      {hasVisual && <div aria-hidden="true" className="bg-scrim" />}
     </>
   );
 }

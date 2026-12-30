@@ -12,6 +12,20 @@ export function TrackActions({ id, title }: { id: string; title: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [references, setReferences] = useState<string[]>([]);
+  const [checking, setChecking] = useState(false);
+  async function checkReferences() {
+    setChecking(true); setError(null);
+    try {
+      const response = await fetch(`/api/admin/media/references?kind=tracks&id=${encodeURIComponent(id)}`);
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || "无法检查引用，请重试");
+      setReferences(result.data.map((row: { title: string }) => row.title));
+      setConfirmOpen(true);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "无法检查引用，请重试"); }
+    finally { setChecking(false); }
+  }
+
 
   async function handleDelete() {
     setDeleting(true);
@@ -47,7 +61,8 @@ export function TrackActions({ id, title }: { id: string; title: string }) {
           size="icon"
           aria-label="删除"
           className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => void checkReferences()}
+          disabled={checking}
         >
           <Trash2 className="h-4 w-4" />
         </Button>
@@ -56,7 +71,7 @@ export function TrackActions({ id, title }: { id: string; title: string }) {
       <ConfirmDialog
         open={confirmOpen}
         title="删除歌曲"
-        description={`确定要删除「${title}」吗？删除后无法恢复。`}
+        description={`确定删除「${title}」吗？上传文件将保留供其他内容使用。${references.length ? "引用位置：" + references.join("、") : "未发现其他内容引用。"}`}
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setConfirmOpen(false)}

@@ -61,10 +61,8 @@ export function GoalsCard({
 
   return (
     <HudPanel
-      index="02"
-      en="OBJECTIVES"
       zh="目标清单"
-      meta={goals.length > 0 ? `${doneCount}/${goals.length}` : "EMPTY"}
+      meta={goals.length > 0 ? `${doneCount}/${goals.length}` : null}
       className={className}
       bodyClassName="px-5 py-4"
     >

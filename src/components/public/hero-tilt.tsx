@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 export function HeroTilt({ children, className }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
 
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const orbitAnimation = useRef<Animation | null>(null);
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -65,7 +68,26 @@ export function HeroTilt({ children, className }: { children: React.ReactNode; c
   }, []);
 
   return (
-    <div ref={ref} className={cn("will-change-transform", className)}>
+    <div ref={ref} className={cn("will-change-transform", className)}
+      onPointerDown={event => {
+        touch.current = event.pointerType === "touch" && event.isPrimary
+          ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+      }}
+      onPointerCancel={() => { touch.current = null; }}
+      onPointerUp={event => {
+        const start = touch.current;
+        touch.current = null;
+        if (!start || start.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10) return;
+        if ((event.target as Element).closest("a, button, input, label, textarea, select")) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const dot = event.currentTarget.querySelector("[data-tap-orbit]");
+        orbitAnimation.current?.cancel();
+        if (dot) orbitAnimation.current = dot.animate([
+          { transform: "rotate(0deg)", opacity: 0 },
+          { transform: "rotate(38deg)", opacity: 0.7, offset: 0.22 },
+          { transform: "rotate(180deg)", opacity: 0 },
+        ], { duration: 620, easing: "ease-out" });
+      }}>
       {children}
     </div>
   );

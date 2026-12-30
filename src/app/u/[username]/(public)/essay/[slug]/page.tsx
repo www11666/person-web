@@ -16,19 +16,20 @@ import { Badge } from "@/components/ui/badge";
 export const dynamic = "force-dynamic";
 
 export interface EssayPageProps {
-  params: { username: string; slug: string };
+  params: Promise<{ username: string; slug: string }>;
 }
 
 export async function generateMetadata({
-  params,
+  params: routeParams,
 }: EssayPageProps): Promise<Metadata> {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) {
     return { title: "杂谈不存在" };
   }
 
   const post = await prisma.post.findFirst({
-    where: { slug: params.slug, type: "ESSAY", authorId: user.id },
+    where: { status: "PUBLISHED", publishedAt: { lte: new Date() }, slug: params.slug, type: "ESSAY", authorId: user.id },
     select: {
       title: true,
       slug: true,
@@ -41,7 +42,7 @@ export async function generateMetadata({
     },
   });
 
-  if (!post || post.status !== "PUBLISHED") {
+  if (!post) {
     return { title: "杂谈不存在" };
   }
 
@@ -68,12 +69,13 @@ export async function generateMetadata({
   };
 }
 
-export default async function EssayDetailPage({ params }: EssayPageProps) {
+export default async function EssayDetailPage({ params: routeParams }: EssayPageProps) {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
   const post = await prisma.post.findFirst({
-    where: { slug: params.slug, type: "ESSAY", authorId: user.id },
+    where: { status: "PUBLISHED", publishedAt: { lte: new Date() }, slug: params.slug, type: "ESSAY", authorId: user.id },
     include: {
       category: true,
       author: { select: { name: true, avatar: true } },
@@ -81,7 +83,7 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
     },
   });
 
-  if (!post || post.status !== "PUBLISHED") {
+  if (!post) {
     notFound();
   }
 
@@ -107,7 +109,7 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
           where: {
             type: "ESSAY",
             status: "PUBLISHED",
-            publishedAt: { gt: publishedAt },
+            publishedAt: { gt: publishedAt, lte: new Date() },
             authorId: user.id,
           },
           orderBy: { publishedAt: "asc" },
@@ -129,7 +131,7 @@ export default async function EssayDetailPage({ params }: EssayPageProps) {
           返回杂谈
         </Link>
 
-        <header className="mb-10 flex flex-col gap-4">
+        <header key={post.id} className="article-heading-enter mb-10 flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px] text-muted-foreground">
             <Badge variant="secondary" className="px-2 py-0.5 text-[11px]">
               {post.category.name}

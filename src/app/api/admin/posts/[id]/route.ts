@@ -1,3 +1,4 @@
+import { setContentTrashed } from "@/lib/content-trash";
 import { prisma } from "@/lib/prisma";
 import { postSchema } from "@/lib/validators";
 import {
@@ -19,8 +20,9 @@ const postInclude = {
 /** 更新文章 */
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
@@ -36,12 +38,8 @@ export async function PUT(
     const data = parsed.data;
     const tagIds = Array.from(new Set(data.tagIds));
 
-    // 归属校验提前到分类 / 标签校验之前：USER 只能改自己的文章，ADMIN 可改任意文章
     const owned = await prisma.post.findFirst({
-      where:
-        session.user.role === "ADMIN"
-          ? { id: params.id }
-          : { id: params.id, authorId: session.user.id },
+      where: { id: params.id, authorId: session.user.id },
       select: { id: true, authorId: true, publishedAt: true },
     });
     if (!owned) return fail("文章不存在", 404);
@@ -62,9 +60,10 @@ export async function PUT(
 
     // 先清空旧标签关联，再写入新标签关联；外层 P2025 兜底删除后的竞态
     const updated = await prisma.$transaction(async (tx) => {
+      if (data.status !== "PUBLISHED") await tx.publicShare.deleteMany({ where: { postId: params.id } });
       await tx.postTag.deleteMany({ where: { postId: params.id } });
       return tx.post.update({
-        where: { id: params.id },
+        where: { id: params.id, authorId: session.user.id },
         data: {
           title: data.title,
           slug: data.slug,
@@ -109,30 +108,14 @@ export async function PUT(
 }
 
 /** 删除文章 */
-export async function DELETE(
-  _request: Request,
-  { params }: { params: { id: string } }
-) {
+export async function DELETE(_request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
-
   try {
-    const where =
-      session.user.role === "ADMIN"
-        ? { id: params.id }
-        : { id: params.id, authorId: session.user.id };
-    const result = await prisma.post.deleteMany({ where });
-    if (result.count === 0) return fail("文章不存在", 404);
-    return ok({ id: params.id });
+    const updated = await setContentTrashed("post", params.id, session.user.id, true);
+    return updated ? ok({ id: params.id }) : fail("内容不存在", 404);
   } catch (error) {
-    if (
-      typeof error === "object" &&
-      error !== null &&
-      "code" in error &&
-      (error as { code?: string }).code === "P2025"
-    ) {
-      return fail("文章不存在", 404);
-    }
     return handleApiError(error);
   }
 }

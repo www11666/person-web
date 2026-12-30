@@ -29,7 +29,9 @@ export function SearchForm({ defaultValue = "", username }: { defaultValue?: str
         <Input
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
-          placeholder="输入关键词搜索文章..."
+          placeholder="输入关键词…"
+          aria-label="搜索本站内容"
+          maxLength={100}
           className="pl-9"
         />
       </div>

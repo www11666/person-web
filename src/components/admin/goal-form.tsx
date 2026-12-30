@@ -1,7 +1,10 @@
 "use client";
 
+import { useSaveHeaders } from "./use-save-headers";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormDraft } from "./use-form-draft";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,14 +19,11 @@ type GoalFormValues = z.infer<typeof goalSchema>;
 
 export function GoalForm({ goal }: { goal?: GoalListItem }) {
   const router = useRouter();
+  const saveHeaders = useSaveHeaders();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<GoalFormValues>({
+  const form = useForm<z.input<typeof goalSchema>, unknown, GoalFormValues>({
     resolver: zodResolver(goalSchema),
     defaultValues: goal
       ? {
@@ -35,6 +35,12 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
         }
       : { title: "", detail: "", progress: 0, done: false, targetDate: "" },
   });
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = form;
+  const draft = useFormDraft(form, "goal", goal?.id);
 
   async function onSubmit(values: GoalFormValues) {
     setSaving(true);
@@ -42,7 +48,7 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
     try {
       const response = await fetch(goal ? `/api/admin/goals/${goal.id}` : "/api/admin/goals", {
         method: goal ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: saveHeaders(values),
         body: JSON.stringify(values),
       });
       const result = (await response.json()) as { success: boolean; error?: string | null };
@@ -51,6 +57,7 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
         setSaving(false);
         return;
       }
+      draft.markSaved();
       router.push("/admin/goals");
       router.refresh();
     } catch {
@@ -61,6 +68,7 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex max-w-2xl flex-col gap-5">
+      {draft.notice}
       <div className="flex flex-col gap-2">
         <Label htmlFor="title">目标</Label>
         <Input id="title" placeholder="如：完成毕业设计" {...register("title")} />
@@ -91,8 +99,8 @@ export function GoalForm({ goal }: { goal?: GoalListItem }) {
         <Label htmlFor="done">已完成（勾选后进度按 100 展示）</Label>
       </div>
       {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.push("/admin/goals")} disabled={saving}>
+      <div className="editor-actions flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => { if (draft.canLeave()) router.push("/admin/goals"); }} disabled={saving}>
           取消
         </Button>
         <Button type="submit" loading={saving}>{goal ? "保存修改" : "添加目标"}</Button>

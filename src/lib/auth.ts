@@ -1,6 +1,7 @@
 /**
- * NextAuth（Auth.js）配置：管理员凭据登录
+ * NextAuth（Auth.js）配置：前台和后台凭据登录
  */
+import { createHash } from "node:crypto";
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
@@ -8,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validators";
 import { extractClientIp, rateLimit } from "@/lib/rate-limit";
 import { verifyCaptcha } from "@/lib/captcha.server";
+import { isSiteOwner } from "@/lib/site-owner";
 
 /**
  * 验证码错误：next-auth v4 会把 authorize 抛错的消息塞进回跳地址的
@@ -29,69 +31,69 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_BY_IP = 20;
 const LOGIN_MAX_BY_USER = 10;
 
+const ownerCredentials = CredentialsProvider({
+  name: "站主登录",
+  credentials: {
+    username: { label: "用户名", type: "text" },
+    password: { label: "密码", type: "password" },
+    captchaId: { label: "验证码标识", type: "text" },
+    captchaCode: { label: "验证码", type: "text" },
+  },
+  async authorize(credentials, req) {
+    const parsed = loginSchema.safeParse(credentials);
+    if (!parsed.success) return null;
+
+    const { username, password, captchaId, captchaCode } = parsed.data;
+
+    // 图形验证码先行：不过不入限流计数（避免误输验证码白耗尝试额度）
+    if (!verifyCaptcha(captchaId, captchaCode)) throw new CaptchaError();
+
+    const ip = extractClientIp(req?.headers);
+
+    // 登录限流：按 IP 与用户名分别限制，阻断暴力破解
+    const ipLimit = rateLimit(`login:ip:${ip}`, LOGIN_MAX_BY_IP, LOGIN_WINDOW_MS);
+    const userLimit = rateLimit(`login:user:${username}`, LOGIN_MAX_BY_USER, LOGIN_WINDOW_MS);
+    if (!ipLimit.allowed || !userLimit.allowed) {
+      throw new Error("login_rate_limited");
+    }
+
+    const user = await prisma.user.findUnique({ where: { username } });
+
+    // 无论用户是否存在都执行一次 bcrypt 比较，拉平时延，避免用户名枚举
+    const isValid = await bcrypt.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
+    if (!user || !isValid || !isSiteOwner(user)) return null;
+
+    return {
+      id: user.id,
+      name: user.name,
+      username: user.username,
+      credentialVersion: createHash("sha256").update(user.password).digest("hex"),
+      image: user.avatar,
+      role: user.role,
+    };
+  },
+});
+
 export const authOptions: NextAuthOptions = {
   session: {
     strategy: "jwt",
   },
-  providers: [
-    CredentialsProvider({
-      name: "管理员登录",
-      credentials: {
-        username: { label: "用户名", type: "text" },
-        password: { label: "密码", type: "password" },
-        captchaId: { label: "验证码标识", type: "text" },
-        captchaCode: { label: "验证码", type: "text" },
-      },
-      async authorize(credentials, req) {
-        const parsed = loginSchema.safeParse(credentials);
-        if (!parsed.success) return null;
-
-        const { username, password, captchaId, captchaCode } = parsed.data;
-
-        // 图形验证码先行：不过不入限流计数（避免误输验证码白耗尝试额度）
-        if (!verifyCaptcha(captchaId, captchaCode)) throw new CaptchaError();
-
-        const ip = extractClientIp(req?.headers);
-
-        // 登录限流：按 IP 与用户名分别限制，阻断暴力破解
-        const ipLimit = rateLimit(`login:ip:${ip}`, LOGIN_MAX_BY_IP, LOGIN_WINDOW_MS);
-        const userLimit = rateLimit(`login:user:${username}`, LOGIN_MAX_BY_USER, LOGIN_WINDOW_MS);
-        if (!ipLimit.allowed || !userLimit.allowed) {
-          console.warn("[auth] 登录尝试被限流：", { ip, username });
-          return null;
-        }
-
-        const user = await prisma.user.findUnique({ where: { username } });
-
-        // 无论用户是否存在都执行一次 bcrypt 比较，拉平时延，避免用户名枚举
-        const isValid = await bcrypt.compare(password, user?.password ?? DUMMY_PASSWORD_HASH);
-        if (!user || !isValid) return null;
-
-        return {
-          id: user.id,
-          name: user.name,
-          username: user.username,
-          image: user.avatar,
-          role: user.role,
-        };
-      },
-    }),
-  ],
+  providers: [ownerCredentials],
   callbacks: {
     async jwt({ token, user }) {
-      // 登录 / 注册时写入身份标识；每次请求从数据库重读角色，保证降级 / 删除立即生效（而非等 JWT 过期）
       if (user) {
         token.id = user.id;
         token.username = user.username;
+        token.credentialVersion = user.credentialVersion;
       }
       if (token.id) {
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id },
-          select: { role: true, username: true },
+          select: { role: true, username: true, password: true },
         });
-        // 用户被删除时回退 USER（安全默认）；角色以数据库为准
-        token.role = dbUser?.role ?? "USER";
-        token.username = dbUser?.username ?? token.username;
+        if (!dbUser || !isSiteOwner(dbUser) || token.credentialVersion !== createHash("sha256").update(dbUser.password).digest("hex")) return {};
+        token.role = dbUser.role;
+        token.username = dbUser.username;
       }
       return token;
     },

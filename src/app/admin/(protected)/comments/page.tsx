@@ -1,6 +1,6 @@
+import type { Prisma } from "@prisma/client";
 import { AlertCircle, CheckCircle2, MessageSquare, MessagesSquare } from "lucide-react";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { CommentFilterBar, CommentList } from "@/components/admin/comment-list";
@@ -14,25 +14,20 @@ export const metadata = { title: "评论审核" };
 const PAGE_SIZE = 20;
 
 export default async function AdminCommentsPage({
-  searchParams,
+  searchParams: queryParams,
 }: {
-  searchParams: { status?: string; page?: string };
+  searchParams: Promise<{ status?: string; page?: string }>;
 }) {
-  const session = await getServerSession(authOptions);
+  const searchParams = await queryParams;
+  const session = await requireUser();
   if (!session) redirect("/login");
 
   const rawPage = Number(searchParams.page);
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const status = searchParams.status ?? "all";
 
-  const commentScope =
-    session.user.role === "ADMIN"
-      ? {}
-      : { post: { authorId: session.user.id } };
-
-  const where: { isApproved?: boolean; post?: { authorId: string } } = {
-    ...commentScope,
-  };
+  const commentScope = { post: { authorId: session.user.id, deletedAt: null } };
+  const where: Prisma.CommentWhereInput = { ...commentScope };
   if (status === "approved") where.isApproved = true;
   else if (status === "unapproved") where.isApproved = false;
 

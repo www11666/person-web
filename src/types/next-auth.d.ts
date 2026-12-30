@@ -11,6 +11,7 @@ declare module "next-auth" {
   }
 
   interface User {
+    credentialVersion?: string;
     username: string;
     role: string;
   }
@@ -18,6 +19,7 @@ declare module "next-auth" {
 
 declare module "next-auth/jwt" {
   interface JWT {
+    credentialVersion?: string;
     id?: string;
     username?: string;
     role?: string;

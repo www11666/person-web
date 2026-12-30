@@ -1,3 +1,4 @@
+import { siteOwnerUsername } from "@/lib/site-owner";
 import { prisma } from "@/lib/prisma";
 import { ok, fail } from "@/lib/api";
 
@@ -8,11 +9,13 @@ export const dynamic = "force-dynamic";
  *  否则整篇正文会随每次详情页挂载重复下发给客户端。 */
 export async function GET(
   _request: Request,
-  { params }: { params: { slug: string } }
+  { params: routeParams }: { params: Promise<{ slug: string }> }
 ) {
+  const params = await routeParams;
   try {
     const url = new URL(_request.url);
     const username = url.searchParams.get("user") ?? "";
+    if (username !== siteOwnerUsername()) return fail("文章不存在", 404);
     const owner = await prisma.user.findUnique({
       where: { username },
       select: { id: true },
@@ -25,6 +28,7 @@ export async function GET(
         authorId: owner.id,
         type: "POST",
         status: "PUBLISHED",
+        publishedAt: { lte: new Date() },
       },
       select: { id: true },
     });

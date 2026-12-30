@@ -1,5 +1,6 @@
 import { rm, unlink } from "node:fs/promises";
 import path from "node:path";
+import { mediaReferences } from "@/lib/media-references";
 import { prisma } from "@/lib/prisma";
 import { wallpaperUpdateSchema } from "@/lib/validators";
 import { ok, fail, requireUser, handleApiError, readJsonBody } from "@/lib/api";
@@ -31,7 +32,8 @@ function joinOwned(base: string, relative: string, userId: string): string | nul
 }
 
 /** 更新壁纸（启用切换 / 改名 / 换封面） */
-export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+export async function PATCH(request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
@@ -41,17 +43,9 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const parsed = wallpaperUpdateSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
-    const owned = await prisma.wallpaper.findFirst({
-      where:
-        session.user.role === "ADMIN"
-          ? { id: params.id }
-          : { id: params.id, userId: session.user.id },
-    });
-    if (!owned) return fail("壁纸不存在", 404);
-
     // 启用/停用直接落库：多张同时启用是合法状态（前台随机轮换基于全部启用项）
     const wallpaper = await prisma.wallpaper.update({
-      where: { id: owned.id },
+      where: { id: params.id, userId: session.user.id },
       data: {
         ...(parsed.data.enabled !== undefined ? { enabled: parsed.data.enabled } : {}),
         ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
@@ -60,21 +54,23 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     });
     return ok(wallpaper);
   } catch (error) {
+    if ((error as { code?: string }).code === "P2025") return fail("壁纸不存在", 404);
     return handleApiError(error);
   }
 }
 
 /** 删除壁纸（含文件清理，best-effort） */
-export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
-    const where =
-      session.user.role === "ADMIN"
-        ? { id: params.id }
-        : { id: params.id, userId: session.user.id };
+    const where = { id: params.id, userId: session.user.id };
     const owned = await prisma.wallpaper.findFirst({ where });
     if (!owned) return fail("壁纸不存在", 404);
+
+    const references = (await mediaReferences(owned.userId, owned.src)).filter(row => row.kind !== "wallpapers" || row.id !== owned.id);
+    if (references.length) return fail(`此文件还用于 ${references.map(row => row.title).join("、")}，请先调整这些引用或停用壁纸`, 409);
 
     const target = resolveOwnedUploadPath(owned.src, owned.userId);
     if (target) {

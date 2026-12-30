@@ -1,459 +1,233 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CheckCircle2,
-  Eye,
-  FileText,
-  ImagePlus,
-  MessageSquare,
-  Music,
-  PenLine,
-  Target,
-} from "lucide-react";
 import dayjs from "dayjs";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { ArrowRight, ArrowUpRight, FileText, FolderGit2, ImagePlus, MessageSquare, PenLine, StickyNote, Target, UserRound, Wallpaper } from "lucide-react";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { CountUp } from "@/components/public/count-up";
-import { HudPageHeader } from "@/components/admin/hud-page-header";
 
-/** 仪表盘 — 群青指令台主屏：统计 / 创作节律 / 分类构成 / 快捷指令 / 待办 / 最近更新 */
+const createLinks = [
+  { href: "/admin/essays/new", label: "写杂谈", icon: PenLine },
+  { href: "/admin/notes/new", label: "发说说", icon: StickyNote },
+  { href: "/admin/projects/new", label: "添加项目", icon: FolderGit2 },
+  { href: "/admin/photos/new", label: "上传照片", icon: ImagePlus },
+];
+
+const panel = "min-w-0 rounded-xl border border-border bg-card";
+const action = "inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+
+function editHref(item: { id: string; type: string }) {
+  return "/admin/" + (item.type === "ESSAY" ? "essays" : "posts") + "/" + item.id + "/edit";
+}
+
 export default async function DashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
-  const isAdmin = session.user.role === "ADMIN";
-  const authorScope = isAdmin ? {} : { authorId: session.user.id };
-  const userScope = isAdmin ? {} : { userId: session.user.id };
-  const pendingCommentScope = isAdmin ? {} : { post: { authorId: session.user.id } };
+  const authorScope = { authorId: session.user.id };
+  const ownerScope = { userId: session.user.id };
+  const today = dayjs().startOf("day");
+  const days = Array.from({ length: 30 }, (_, i) => today.subtract(29 - i, "day"));
+  const postFields = { id: true, title: true, type: true, status: true, updatedAt: true } as const;
 
-  const activityStart = dayjs().subtract(29, "day").startOf("day");
-
-  const [
-    postCount,
-    publishedCount,
-    totalViews,
-    pendingComments,
-    activeGoals,
-    topCategories,
-    activitySource,
-    recentPosts,
-  ] = await Promise.all([
-    prisma.post.count({ where: { ...authorScope } }),
-    prisma.post.count({ where: { status: "PUBLISHED", ...authorScope } }),
-    prisma.post.aggregate({ where: { ...authorScope }, _sum: { views: true } }),
-    prisma.comment.count({ where: { isApproved: false, ...pendingCommentScope } }),
-    prisma.goal.count({ where: { done: false, ...userScope } }),
+  const [totals, views, comments, goals, categories, activity, recent, drafts] = await Promise.all([
+    prisma.post.groupBy({ by: ["type", "status"], where: authorScope, _count: { _all: true } }),
+    prisma.post.aggregate({ where: authorScope, _sum: { views: true } }),
+    prisma.comment.count({ where: { isApproved: false, post: { ...authorScope, deletedAt: null } } }),
+    prisma.goal.count({ where: { ...ownerScope, done: false } }),
     prisma.category.findMany({
-      where: { ...userScope },
-      // userId 进查询：管理员跨用户聚合时 name/slug 都可能撞，key 需要真正唯一的锚
-      select: { userId: true, name: true, slug: true, _count: { select: { posts: true } } },
-      orderBy: { posts: { _count: "desc" } },
-      take: 5,
+      where: ownerScope,
+      select: { id: true, name: true, _count: { select: { posts: { where: { ...authorScope, deletedAt: null } } } } },
+
     }),
-    // 节律图只看 30 天窗口，把下限压进 where 避免全表拉取
     prisma.post.findMany({
-      where: { ...authorScope, updatedAt: { gte: activityStart.toDate() } },
+      where: { ...authorScope, updatedAt: { gte: days[0].toDate() } },
       select: { updatedAt: true },
     }),
+    prisma.post.findMany({ where: authorScope, orderBy: { updatedAt: "desc" }, take: 5, select: postFields }),
     prisma.post.findMany({
-      where: { ...authorScope },
+      where: { ...authorScope, status: "DRAFT" },
       orderBy: { updatedAt: "desc" },
-      take: 5,
-      select: {
-        id: true,
-        title: true,
-        status: true,
-        views: true,
-        updatedAt: true,
-        category: { select: { name: true } },
-      },
+      take: 4,
+      select: postFields,
     }),
   ]);
 
-  const draftCount = postCount - publishedCount;
-  const totalPostCount = totalViews._sum.views ?? 0;
-
-  // —— 创作节律：近 30 天每日内容更新次数（真实 updatedAt 落桶，单趟计数）——
-  const activityDays = Array.from({ length: 30 }, (_, i) =>
-    dayjs().subtract(29 - i, "day")
-  );
-  const activityBuckets = new Map<string, number>();
-  for (const row of activitySource) {
-    const key = dayjs(row.updatedAt).format("YYYY-MM-DD");
-    activityBuckets.set(key, (activityBuckets.get(key) ?? 0) + 1);
+  const published = totals.filter(item => item.status === "PUBLISHED").reduce((sum, item) => sum + item._count._all, 0);
+  const draftCount = totals.filter(item => item.status === "DRAFT").reduce((sum, item) => sum + item._count._all, 0);
+  const updatesByDay = new Map<string, number>();
+  for (const { updatedAt } of activity) {
+    const date = dayjs(updatedAt).format("YYYY-MM-DD");
+    updatesByDay.set(date, (updatesByDay.get(date) ?? 0) + 1);
   }
-  const activityCounts = activityDays.map(
-    (day) => activityBuckets.get(day.format("YYYY-MM-DD")) ?? 0
-  );
-  const activityMax = Math.max(1, ...activityCounts);
-  const activityTotal = activityCounts.reduce((sum, n) => sum + n, 0);
+  const counts = days.map(day => updatesByDay.get(day.format("YYYY-MM-DD")) ?? 0);
+  const max = Math.max(1, ...counts);
 
-  const stats = [
-    { label: "文章总数", value: postCount, icon: FileText },
-    { label: "已发布", value: publishedCount, icon: CheckCircle2 },
-    { label: "草稿", value: draftCount, icon: PenLine },
-    { label: "总浏览量", value: totalPostCount, icon: Eye },
-    { label: "待审评论", value: pendingComments, icon: MessageSquare },
-    { label: "进行中目标", value: activeGoals, icon: Target },
+  const tasks = [
+    { href: "/admin/comments", label: "待审评论", count: comments, icon: MessageSquare },
+    { href: "/admin/goals", label: "进行中目标", count: goals, icon: Target },
   ];
-
-  const quickActions = [
-    { href: "/admin/posts/new", label: "写文章", icon: PenLine, code: "A1" },
-    { href: "/admin/comments", label: "审评论", icon: MessageSquare, code: "A2" },
-    { href: "/admin/photos/new", label: "传照片", icon: ImagePlus, code: "A3" },
-    { href: "/admin/tracks/new", label: "加音乐", icon: Music, code: "A4" },
+  const siteLinks = [
+    { href: "/admin/profile", label: "个人资料", icon: UserRound },
+    { href: "/admin/projects", label: "展示项目", icon: FolderGit2 },
+    { href: "/admin/wallpapers", label: "壁纸背景", icon: Wallpaper },
   ];
-
-  const categoryMax = Math.max(1, ...topCategories.map((c) => c._count.posts));
-  // 管理员视图跨用户聚合时可能出现同名分类：重名补 slug，slug 也撞就追加序号
-  const nameCounts = new Map<string, number>();
-  for (const c of topCategories) nameCounts.set(c.name, (nameCounts.get(c.name) ?? 0) + 1);
-  const slugSeen = new Map<string, number>();
-  const categoryLabels = topCategories.map((c) => {
-    if ((nameCounts.get(c.name) ?? 0) <= 1) return c.name;
-    const n = (slugSeen.get(c.slug) ?? 0) + 1;
-    slugSeen.set(c.slug, n);
-    return n > 1 ? `${c.name} /${c.slug}#${n}` : `${c.name} /${c.slug}`;
-  });
+  const statistics = [
+    { label: "已发布", value: published },
+    { label: "草稿", value: draftCount },
+    { label: "累计浏览", value: views._sum.views ?? 0 },
+  ];
 
   return (
-    <div className="flex flex-col gap-6">
-      <HudPageHeader
-        code="00"
-        title="仪表盘"
-        sub="站点运行总览"
-        actions={
-          <Link href="/admin/posts/new">
-            <Button className="press">
-              <PenLine className="h-4 w-4" aria-hidden="true" />
-              写文章
-            </Button>
-          </Link>
-        }
-      />
-
-      {/* —— 统计阵列 —— */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {stats.map((stat, index) => (
-          <Card
-            key={stat.label}
-            className="hud-panel ink-rise relative"
-            style={{ "--rise-i": index } as React.CSSProperties}
-          >
-            <CardContent className="flex flex-col gap-3 p-5">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] tracking-[0.22em] text-muted-foreground">
-                  {stat.label}
-                </span>
-                <stat.icon
-                  className="h-3.5 w-3.5 text-primary/50"
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="text-[26px] font-semibold leading-none tracking-tight">
-                <CountUp value={String(stat.value)} delay={index * 60} />
-              </p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* —— 创作节律 + 分类构成 —— */}
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="hud-panel relative lg:col-span-3">
-          <div className="flex items-baseline gap-2.5 border-b border-border px-5 py-4">
-            <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">01</span>
-            <h2 className="font-display text-base font-semibold">创作节律</h2>
-            <span className="text-xs text-muted-foreground">近 30 天内容更新</span>
-            <span className="ml-auto font-mono text-xs tabular text-muted-foreground">
-              {activityTotal} 次
-            </span>
+    <div className="mx-auto flex max-w-7xl flex-col gap-6">
+      <header className="relative isolate overflow-hidden rounded-2xl border border-border bg-card px-5 py-6 sm:px-7">
+        <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_100%_0%,rgb(110_155_231/0.18),transparent_65%)]" aria-hidden="true" />
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight">我的工作台</h1>
+            <p className="mt-2 text-sm text-muted-foreground">管理文章、草稿和个人展示。</p>
           </div>
-          <CardContent className="p-5">
-            {activityTotal === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                近 30 天暂无更新，去写点什么吧
-              </p>
-            ) : (
-              <figure className="flex flex-col gap-3">
-                <div className="flex h-24 items-stretch gap-[3px]">
-                  {activityCounts.map((count, i) => {
-                    const ratio = Math.round((count / activityMax) * 100);
-                    const label = `${activityDays[i].month() + 1}月${activityDays[i].date()}日 · ${count} 次更新`;
-                    return (
-                      <div
-                        key={i}
-                        className="group relative flex h-full flex-1 items-end"
-                        tabIndex={0}
-                      >
-                        <div
-                          className="console-bar w-full"
-                          role="img"
-                          aria-label={label}
-                          style={
-                            {
-                              height: `${count === 0 ? 4 : Math.max(14, ratio)}%`,
-                              background:
-                                count === 0
-                                  ? "rgb(var(--muted-foreground) / 0.18)"
-                                  : `hsl(228 84% ${68 - ratio * 0.16}% / ${Math.min(0.95, 0.45 + ratio * 0.005)})`,
-                              "--rise-i": i,
-                            } as React.CSSProperties
-                          }
-                        />
-                        <span className="console-tip" aria-hidden="true">
-                          {label}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <figcaption className="flex justify-between font-mono text-[10px] tracking-wider text-muted-foreground/60">
-                  <span>{activityDays[0].format("M.D")}</span>
-                  <span>每日更新次数</span>
-                  <span>{activityDays[29].format("M.D")}</span>
-                </figcaption>
-              </figure>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="hud-panel relative lg:col-span-2">
-          <div className="flex items-baseline gap-2.5 border-b border-border px-5 py-4">
-            <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">02</span>
-            <h2 className="font-display text-base font-semibold">分类构成</h2>
-            <span className="text-xs text-muted-foreground">文章数 Top 5</span>
-            <Link
-              href="/admin/categories"
-              className="ml-auto shrink-0 text-xs text-muted-foreground transition-colors hover:text-primary"
-            >
-              管理
-            </Link>
-          </div>
-          <CardContent className="flex flex-col gap-4 p-5">
-            {topCategories.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                暂无分类，先到分类管理建一个
-              </p>
-            ) : (
-              topCategories.map((category, index) => (
-                <div key={`${category.userId}:${category.slug}`} className="flex flex-col gap-1.5">
-                  <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="truncate">{categoryLabels[index]}</span>
-                    <span className="shrink-0 font-mono text-xs tabular text-muted-foreground">
-                      {category._count.posts} 篇
-                    </span>
-                  </div>
-                  <div className="h-1 bg-muted">
-                    <div
-                      className="console-fill h-full bg-primary/80"
-                      style={
-                        {
-                          width: `${(category._count.posts / categoryMax) * 100}%`,
-                          "--rise-i": index,
-                        } as React.CSSProperties
-                      }
-                    />
-                  </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* —— 快捷指令 + 待办 —— */}
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="hud-panel relative lg:col-span-3">
-          <div className="flex items-baseline gap-2.5 border-b border-border px-5 py-4">
-            <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">03</span>
-            <h2 className="font-display text-base font-semibold">快捷指令</h2>
-            <span className="text-xs text-muted-foreground">高频操作直达</span>
-            <span className="ml-auto hidden font-mono text-[10px] tracking-widest text-muted-foreground/50 sm:block">
-              ⌘K 呼出全部
-            </span>
-          </div>
-          <CardContent className="grid grid-cols-2 gap-3 p-5 xl:grid-cols-4">
-            {quickActions.map((action) => (
-              <Link
-                key={action.href}
-                href={action.href}
-                className="group relative flex flex-col gap-8 border border-border bg-card/60 p-4 transition-colors hover:border-primary/40"
-              >
-                <action.icon
-                  className="h-5 w-5 text-primary/70 transition-colors group-hover:text-primary"
-                  aria-hidden="true"
-                />
-                <span className="flex items-center justify-between">
-                  <span className="text-sm text-foreground/90">{action.label}</span>
-                  <ArrowUpRight
-                    className="h-3.5 w-3.5 text-muted-foreground/40 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
-                    aria-hidden="true"
-                  />
-                </span>
-                <span className="absolute right-3 top-3 font-mono text-[9px] tracking-widest text-muted-foreground/40">
-                  {action.code}
-                </span>
-              </Link>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card className="hud-panel relative lg:col-span-2">
-          <div className="flex items-baseline gap-2.5 border-b border-border px-5 py-4">
-            <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">04</span>
-            <h2 className="font-display text-base font-semibold">待办</h2>
-            <span className="text-xs text-muted-foreground">需要你处理的事</span>
-          </div>
-          <CardContent className="flex flex-col p-3">
-            <TodoRow
-              href="/admin/comments"
-              label="待审评论"
-              count={pendingComments}
-              urgent={pendingComments > 0}
-            />
-            <TodoRow href="/admin/posts" label="草稿箱" count={draftCount} />
-            <TodoRow href="/admin/goals" label="进行中目标" count={activeGoals} />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* —— 最近更新 —— */}
-      <Card className="hud-panel relative">
-        <div className="flex items-baseline gap-2.5 border-b border-border px-5 py-4">
-          <span className="font-mono text-[10px] tracking-[0.25em] text-primary/70">05</span>
-          <h2 className="font-display text-base font-semibold">最近更新</h2>
-          <Link
-            href="/admin/posts"
-            className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-primary"
-          >
-            全部文章
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          <Link href="/admin/posts/new" className={action + " bg-primary px-4 text-primary-foreground hover:bg-primary/90"}>
+            <PenLine size={16} aria-hidden /> 写文章
           </Link>
         </div>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>标题</TableHead>
-                <TableHead>状态</TableHead>
-                <TableHead>分类</TableHead>
-                <TableHead className="text-right">浏览</TableHead>
-                <TableHead>更新时间</TableHead>
-                <TableHead className="text-right">操作</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentPosts.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={6}
-                    className="py-12 text-center text-sm text-muted-foreground"
-                  >
-                    暂无文章，点击右上角「写文章」开始创作
-                  </TableCell>
-                </TableRow>
-              ) : (
-                recentPosts.map((post, index) => (
-                  <TableRow
-                    key={post.id}
-                    className="ink-rise"
-                    style={{ "--rise-i": index } as React.CSSProperties}
-                  >
-                    <TableCell className="max-w-[260px] truncate font-medium">
-                      <Link
-                        href={`/admin/posts/${post.id}/edit`}
-                        className="underline-accent"
-                      >
-                        {post.title}
-                      </Link>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={post.status === "PUBLISHED" ? "success" : "secondary"}>
-                        {post.status === "PUBLISHED" ? "已发布" : "草稿"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {post.category.name}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular text-muted-foreground">
-                      {post.views}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(post.updatedAt)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        href={`/admin/posts/${post.id}/edit`}
-                        className="text-sm text-primary transition-colors hover:text-primary/80"
-                      >
-                        编辑
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
+        <div className="mt-6 flex flex-wrap gap-2 border-t border-border pt-4">
+          {createLinks.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href} className={action + " border border-border hover:bg-accent"}>
+              <Icon size={16} aria-hidden className="text-primary" /> {label}
+            </Link>
+          ))}
+        </div>
+      </header>
 
-/** 待办行：mono 计数 + 右侧箭头，有待办时点亮警示方点 */
-function TodoRow({
-  href,
-  label,
-  count,
-  urgent = false,
-}: {
-  href: string;
-  label: string;
-  count: number;
-  urgent?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group flex items-center gap-3 rounded-md px-2 py-3 transition-colors hover:bg-accent"
-    >
-      <span
-        className={
-          urgent && count > 0
-            ? "h-1.5 w-1.5 animate-[pulse-dot_2.4s_ease-in-out_infinite] bg-amber-400"
-            : "h-1.5 w-1.5 bg-muted-foreground/30"
-        }
-        aria-hidden="true"
-      />
-      <span className="text-sm text-foreground/90">{label}</span>
-      {urgent && count > 0 && (
-        <Badge variant="destructive" className="ml-1">
-          待处理
-        </Badge>
-      )}
-      <span className="ml-auto font-mono text-lg tabular text-foreground/80">
-        {count}
-      </span>
-      <ArrowUpRight
-        className="h-4 w-4 text-muted-foreground/30 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary"
-        aria-hidden="true"
-      />
-    </Link>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
+        <section className={panel} aria-labelledby="workspace-drafts">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
+            <h2 id="workspace-drafts" className="text-base font-semibold">继续编辑 <span className="ml-1 text-sm font-normal tabular-nums text-muted-foreground">{draftCount} 篇草稿</span></h2>
+            <div className="flex flex-wrap gap-x-3 gap-y-2 text-xs text-primary">
+              <Link className="hover:underline" href="/admin/posts?status=DRAFT">文章草稿</Link>
+              <Link className="hover:underline" href="/admin/essays?status=DRAFT">杂谈草稿</Link>
+            </div>
+          </div>
+          {drafts.length > 0 ? (
+            <ul className="divide-y divide-border">
+              {drafts.map(draft => (
+                <li key={draft.id}>
+                  <Link href={editHref(draft)} className="group flex min-h-16 items-center gap-3 px-5 py-3 transition-colors hover:bg-accent/60">
+                    <FileText size={16} className="shrink-0 text-primary" aria-hidden />
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words text-sm font-medium">{draft.title}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{draft.type === "ESSAY" ? "杂谈" : "文章"} · {formatDate(draft.updatedAt)}</span>
+                    </span>
+                    <ArrowRight size={16} className="shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="px-5 py-8 text-sm text-muted-foreground">暂无待续写的草稿。</p>}
+        </section>
+
+        <section className={panel} aria-labelledby="workspace-tasks">
+          <h2 id="workspace-tasks" className="border-b border-border px-5 py-4 text-base font-semibold">待处理</h2>
+          <ul className="divide-y divide-border">
+            {tasks.map(({ href, label, count, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} className="flex min-h-12 items-center gap-3 px-5 text-sm transition-colors hover:bg-accent/60">
+                  <Icon size={16} className="text-muted-foreground" aria-hidden /> {label}
+                  <span className="ml-auto tabular-nums text-primary">{count}</span>
+                  <ArrowUpRight size={14} className="text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={panel} aria-labelledby="workspace-recent">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+            <h2 id="workspace-recent" className="text-base font-semibold">最近更新</h2>
+            <Link href="/admin/posts" className="text-xs text-primary hover:underline">管理文章</Link>
+          </div>
+          {recent.length ? (
+            <ul className="divide-y divide-border">
+              {recent.map(item => (
+                <li key={item.id}>
+                  <Link href={editHref(item)} className="flex min-h-14 items-center gap-3 px-5 py-2.5 transition-colors hover:bg-accent/60">
+                    <span className="min-w-0 flex-1 break-words text-sm">
+                      {item.title}
+                      <span className="mt-1 block text-xs text-muted-foreground">{item.type === "ESSAY" ? "杂谈" : "文章"} · {formatDate(item.updatedAt)}</span>
+                    </span>
+                    <Badge variant={item.status === "PUBLISHED" ? "success" : "secondary"} className="shrink-0">
+                      {item.status === "PUBLISHED" ? "已发布" : "草稿"}
+                    </Badge>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="px-5 py-8 text-sm text-muted-foreground">暂无更新记录。</p>}
+        </section>
+
+        <section className={panel} aria-labelledby="workspace-site">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+            <h2 id="workspace-site" className="text-base font-semibold">个人展示</h2>
+            <Link href={"/u/" + session.user.username} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">查看前台 <ArrowUpRight size={14} aria-hidden /></Link>
+          </div>
+          <ul className="divide-y divide-border">
+            {siteLinks.map(({ href, label, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href} className="flex min-h-12 items-center gap-3 px-5 text-sm transition-colors hover:bg-accent/60">
+                  <Icon size={16} className="text-muted-foreground" aria-hidden /> {label}
+                  <ArrowRight size={14} className="ml-auto text-muted-foreground" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      <section className={panel + " overflow-hidden"} aria-labelledby="workspace-stats">
+        <h2 id="workspace-stats" className="border-b border-border px-5 py-4 text-base font-semibold">内容概览</h2>
+        <dl className="grid grid-cols-3 divide-x divide-border border-b border-border">
+          {statistics.map(({ label, value }) => (
+            <div key={label} className="min-w-0 p-3 sm:p-5">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 break-words text-xl font-semibold tabular-nums sm:text-2xl">{value.toLocaleString("zh-CN")}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="grid gap-6 p-5 lg:grid-cols-[minmax(0,1fr)_minmax(12rem,0.55fr)]">
+          <figure className="min-w-0">
+            <figcaption className="flex flex-wrap items-baseline justify-between gap-2 text-sm font-medium">
+              近 30 天内容更新 <span className="text-xs font-normal text-muted-foreground">{activity.length} 篇内容</span>
+            </figcaption>
+            <div className="mt-3 grid h-16 grid-cols-[repeat(30,minmax(0,1fr))] items-end gap-[2px]" role="img" aria-label={counts.map((count, i) => days[i].format("M.D") + " 更新 " + count + " 篇").join("，")}>
+              {counts.map((count, i) => (
+                <span key={i} title={days[i].format("M.D") + " · " + count + " 篇"} className={count ? "rounded-sm bg-primary/75" : "rounded-sm bg-muted-foreground/25"} style={{ height: count ? Math.max(10, count / max * 100) + "%" : "3px" }} />
+              ))}
+            </div>
+            <div className="mt-2 flex justify-between text-xs tabular-nums text-muted-foreground" aria-hidden>
+              <span>{days[0].format("M.D")}</span><span>{today.format("M.D")}</span>
+            </div>
+          </figure>
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-sm font-medium">常用分类</h3>
+              <Link href="/admin/categories" className="text-xs text-primary hover:underline">管理分类</Link>
+            </div>
+            {categories.length ? (
+              <ul className="mt-2 space-y-2 text-sm">
+                {categories.sort((a, b) => b._count.posts - a._count.posts).slice(0, 5).map(category => (
+                  <li key={category.id} className="flex justify-between gap-3 text-muted-foreground">
+                    <span className="min-w-0 break-words">{category.name}</span>
+                    <span className="shrink-0 tabular-nums">{category._count.posts} 篇</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 text-sm text-muted-foreground">暂无分类</p>}
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

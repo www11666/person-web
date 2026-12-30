@@ -504,10 +504,16 @@
     transform: translate(var(--sway, 0px), -14px) rotate(var(--tilt, 0deg));
   }
 }
-@media (max-width: 1679px) {
-  .site-bg-stamp-group {
-    display: none;
-  }
+.site-bg-gif {
+  position: fixed;
+  z-index: 0;
+  right: 4vw;
+  top: 35vh;
+  width: auto;
+  height: auto;
+  max-width: min(36vw, 340px);
+  max-height: 40vh;
+  object-fit: contain;
 }
 /* 动效层：仅在允许动效时显示（声明在画片块之后，reduced-motion 下画片一并隐藏） */
 @media (prefers-reduced-motion: reduce) {
@@ -524,6 +530,7 @@
 }
 /* 访客关闭壁纸：壁纸层与纸感蒙层一并隐藏，露出底下墨纹（开关把 wp-off 挂到 <html>） */
 .wp-off .site-bg,
+.wp-off .site-bg-gif,
 .wp-off .site-bg-stamp-group,
 .wp-off .bg-scrim {
   display: none;
@@ -537,18 +544,74 @@
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    rgb(var(--background) / 0.9) 0%,
-    rgb(var(--background) / 0.78) 46%,
-    rgb(var(--background) / 0.88) 100%
+    rgb(var(--background) / 0.48) 0%,
+    rgb(var(--background) / 0.3) 46%,
+    rgb(var(--background) / 0.52) 100%
   );
 }
 .dark .bg-scrim {
   background: linear-gradient(
     to bottom,
-    rgb(var(--background) / 0.86) 0%,
-    rgb(var(--background) / 0.74) 46%,
-    rgb(var(--background) / 0.84) 100%
+    rgb(var(--background) / 0.58) 0%,
+    rgb(var(--background) / 0.4) 46%,
+    rgb(var(--background) / 0.62) 100%
   );
+}
+
+/* 壁纸在页面边缘清晰呈现，正文集中放在磨砂阅读面板上。关闭壁纸时恢复原排版。 */
+.site-reading-surface {
+  width: calc(100% - 32px);
+  margin-top: 24px;
+  margin-bottom: 24px;
+  border: 1px solid transparent;
+  border-radius: 24px;
+}
+.wp-active .site-reading-surface {
+  border-color: rgb(var(--border) / 0.75);
+  background: rgb(var(--background) / 0.82);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 16px 60px rgb(0 0 0 / 0.06);
+}
+.dark.wp-active .site-reading-surface {
+  background: rgb(var(--background) / 0.86);
+}
+/* 首页已有独立名片：只给文字区衬底，区块之间保留清晰壁纸。 */
+.wp-active .site-reading-surface:has(> .site-home-content) {
+  background: transparent;
+  border-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.wallpaper-section {
+  padding: 24px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+}
+.wp-active .wallpaper-section {
+  border-color: rgb(var(--border) / 0.8);
+  background: rgb(var(--background) / 0.9);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.wp-active .identity-plate-surface {
+  background: rgb(var(--card) / 0.94);
+}
+.dark.wp-active .identity-plate-surface {
+  background: rgb(var(--card) / 0.96);
+}
+.dark.wp-active .identity-plate-surface .masked-gradient {
+  background-image: linear-gradient(110deg, hsl(var(--seed-hue) 80% 80%), hsl(var(--seed-hue) 70% 90%), hsl(var(--seed-hue) 80% 75%));
+}
+@media (max-width: 639px) {
+  .site-reading-surface {
+    width: calc(100% - 24px);
+    margin-top: 16px;
+    margin-bottom: 16px;
+    border-radius: 18px;
+  }
+  .wallpaper-section { padding: 16px; border-radius: 16px; }
 }
 
 /* =========================================================
@@ -1939,56 +2002,6 @@ html.pt-instant *::after {
   font-variant-numeric: tabular-nums;
 }
 
-/* —— 舱牌徽标（ConsoleInsignia）：框自绘 + 刻度环慢旋 + 芯字显影 —— */
-.console-brand-glow {
-  background: radial-gradient(
-    140px 56px at 44px 50%,
-    hsl(var(--primary) / 0.13),
-    transparent 70%
-  );
-}
-.insignia-frame {
-  stroke-dasharray: 100;
-  animation: insignia-draw 1.6s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.insignia-dial {
-  transform-origin: 50% 50%;
-  animation: insignia-spin 28s linear infinite;
-}
-.insignia-glyph {
-  animation: insignia-glyph 0.9s ease 0.65s both;
-}
-@keyframes insignia-draw {
-  from {
-    stroke-dashoffset: 100;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-@keyframes insignia-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes insignia-glyph {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .insignia-frame,
-  .insignia-dial,
-  .insignia-glyph {
-    animation: none;
-  }
-}
-
 /* =========================================================
    滚动条
    ========================================================= */
@@ -2592,4 +2605,61 @@ html.pt-instant *::after {
 }
 .auth-d8 {
   animation-delay: 0.84s;
+}
+
+.playing-bars {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+  color: hsl(var(--primary));
+}
+.playing-bars i {
+  width: 2px;
+  height: 9px;
+  background: currentColor;
+  border-radius: 2px;
+  transform-origin: bottom;
+}
+.playing-bars i:nth-child(2) { height: 12px; }
+.playing-bars i:nth-child(3) { height: 7px; }
+.playing-bars[data-playing="false"] i { transform: scaleY(.3); opacity: .55; }
+.article-press:active { color: hsl(var(--primary)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .article-press { transition: transform 150ms ease-out, color 150ms ease-out; }
+  .article-press:active { transform: translateY(2px); transition-duration: 80ms; }
+  .song-ripple {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border: 1px solid currentColor;
+    border-radius: 0.5rem;
+    color: hsl(var(--primary));
+    animation: song-cover-ripple 460ms ease-out both;
+  }
+  @keyframes song-cover-ripple {
+    from { transform: scale(1); opacity: .28; }
+    to { transform: scale(1.16); opacity: 0; }
+  }
+  .song-player-enter { animation: reading-enter 180ms ease-out; }
+  .article-heading-enter { animation: article-heading-arrive 220ms ease-out; }
+  .song-title-enter { animation: article-heading-arrive 170ms ease-out; }
+  @keyframes article-heading-arrive {
+    from { transform: translateY(3px); opacity: .84; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes reading-enter {
+    from { transform: translateY(4px); opacity: .78; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  .playing-bars i { transition: transform 180ms ease-out, opacity 180ms ease-out; }
+  .playing-bars[data-playing="true"] i { animation: playing-bar 1s ease-in-out infinite alternate; }
+  .playing-bars i:nth-child(2) { animation-delay: -.45s; }
+  .playing-bars i:nth-child(3) { animation-delay: -.2s; }
+  @keyframes playing-bar {
+    from { transform: scaleY(.45); }
+    to { transform: scaleY(1); }
+  }
 }

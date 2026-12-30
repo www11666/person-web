@@ -1,7 +1,11 @@
 "use client";
 
+import { useSaveHeaders } from "./use-save-headers";
+
+import { uploadFile } from "@/lib/upload-client";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useFormDraft } from "./use-form-draft";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,23 +20,20 @@ type PhotoFormValues = z.infer<typeof photoSchema>;
 
 export function PhotoForm({ photo }: { photo?: PhotoListItem }) {
   const router = useRouter();
+  const saveHeaders = useSaveHeaders();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sourceType, setSourceType] = useState<"upload" | "url">("url");
+
   const [uploading, setUploading] = useState(false);
+  const [failedFile, setFailedFile] = useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [analyzing, setAnalyzing] = useState(false);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(photo?.src ?? null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const analyzedSrcRef = useRef<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<PhotoFormValues>({
+  const form = useForm<z.input<typeof photoSchema>, unknown, PhotoFormValues>({
     resolver: zodResolver(photoSchema),
     defaultValues: photo
       ? {
@@ -44,8 +45,18 @@ export function PhotoForm({ photo }: { photo?: PhotoListItem }) {
         }
       : { src: "", alt: "", caption: "", month: "", sourceType: "url" },
   });
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = form;
+  const draft = useFormDraft(form, "photo", photo?.id);
 
   const srcValue = watch("src");
+  const sourceType = watch("sourceType") ?? "url";
+  const setSourceType = (value: "upload" | "url") => setValue("sourceType", value, { shouldDirty: true });
   const altValue = watch("alt");
 
   /** 调用 AI 识别图片内容，自动填入描述；overwrite=false 时仅在描述为空时填充 */
@@ -78,30 +89,23 @@ export function PhotoForm({ photo }: { photo?: PhotoListItem }) {
     setAnalyzing(false);
   }
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setError(null);
+    e.target.value = "";
+    if (file) void uploadSelection(file);
+  }
+
+  async function uploadSelection(file: File) {
+    if (uploading) return;
+    setFailedFile(file); setUploadProgress(0); setUploading(true); setError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch("/api/admin/upload/image", { method: "POST", body: formData });
-      const result = (await response.json()) as { success: boolean; data?: { url: string }; error?: string };
-      if (!response.ok || !result.success) {
-        setError(result.error ?? "上传失败");
-        setUploading(false);
-        return;
-      }
-      setValue("src", result.data!.url, { shouldValidate: true });
+      const result = await uploadFile("/api/admin/upload/image", file, setUploadProgress);
+      setValue("src", result.url, { shouldValidate: true, shouldDirty: true });
       setValue("sourceType", "upload", { shouldValidate: true });
-      setSourceType("upload");
-      setPreview(result.data!.url);
-      analyzeImage(result.data!.url, true);
-    } catch {
-      setError("上传失败，请稍后重试");
-    }
-    setUploading(false);
+      setSourceType("upload"); setPreview(result.url); void analyzeImage(result.url, true);
+      setFailedFile(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "上传失败，请重试"); }
+    finally { setUploading(false); }
   }
 
   async function onSubmit(values: PhotoFormValues) {
@@ -110,7 +114,7 @@ export function PhotoForm({ photo }: { photo?: PhotoListItem }) {
     try {
       const response = await fetch(photo ? `/api/admin/photos/${photo.id}` : "/api/admin/photos", {
         method: photo ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: saveHeaders(values),
         body: JSON.stringify(values),
       });
       const result = (await response.json()) as { success: boolean; error?: string | null };
@@ -119,6 +123,7 @@ export function PhotoForm({ photo }: { photo?: PhotoListItem }) {
         setSaving(false);
         return;
       }
+      draft.markSaved();
       router.push("/admin/photos");
       router.refresh();
     } catch {
@@ -129,6 +134,9 @@ export function PhotoForm({ photo }: { photo?: PhotoListItem }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex max-w-2xl flex-col gap-5">
+      {draft.notice}
+      {uploading && <p role="status" className="text-sm">上传 {uploadProgress}%</p>}
+      {failedFile && !uploading && <Button type="button" variant="outline" onClick={() => void uploadSelection(failedFile)}>重试上传 {failedFile.name}</Button>}
       {/* 来源切换 */}
       <div className="flex flex-col gap-2">
         <Label>图片来源</Label>
@@ -226,8 +234,8 @@ export function PhotoForm({ photo }: { photo?: PhotoListItem }) {
       <input type="hidden" {...register("sourceType")} value={sourceType} />
 
       {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.push("/admin/photos")} disabled={saving}>
+      <div className="editor-actions flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => { if (draft.canLeave()) router.push("/admin/photos"); }} disabled={saving}>
           取消
         </Button>
         <Button type="submit" loading={saving}>{photo ? "保存修改" : "添加照片"}</Button>

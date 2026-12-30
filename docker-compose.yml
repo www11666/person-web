@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: blog
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -34,10 +34,14 @@ services:
       - "3000:3000"
     environment:
       # 生产数据库（PostgreSQL）
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/blog?schema=public
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/blog?schema=public
       # NextAuth
-      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-please-change-me-to-a-strong-random-secret}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?Set NEXTAUTH_SECRET in .env}
+      ZHIPU_API_KEY: ${ZHIPU_API_KEY:-}
+      AI_IMAGE_HOSTS: ${AI_IMAGE_HOSTS:-}
       NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      SITE_OWNER_USERNAME: ${SITE_OWNER_USERNAME:-huangshiqi}
+      SITE_OWNER_PASSWORD: ${SITE_OWNER_PASSWORD:-}
       # 站点置于 nginx/caddy 等可信反代之后时在 .env 里设 TRUST_PROXY=true；
       # compose 直接映射 3000 端口属直连暴露，保持留空以防伪头绕过限流
       TRUST_PROXY: ${TRUST_PROXY:-}
@@ -49,6 +53,8 @@ services:
     volumes:
       # 封面图上传目录持久化
       - uploads:/app/public/uploads
+      - wallpaper_uploads:/app/storage/uploads
+      - ./storage/maintenance:/app/storage/maintenance
     depends_on:
       db:
         condition: service_healthy
@@ -56,3 +62,4 @@ services:
 volumes:
   postgres_data:
   uploads:
+  wallpaper_uploads:

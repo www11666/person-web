@@ -1,7 +1,9 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import sharp from "sharp";
+import { storeUpload } from "@/lib/store-upload";
+import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { randomUUID } from "node:crypto";
-import { ok, fail, requireUser } from "@/lib/api";
+import { createHash } from "node:crypto";
+import { ok, fail, requireUser, readUploadForm } from "@/lib/api";
 
 const MAX_SIZE = 10 * 1024 * 1024; // 10MB
 const MAX_BODY_SIZE = MAX_SIZE + 1024 * 1024;
@@ -64,9 +66,11 @@ export async function POST(request: Request) {
       return fail("图片文件不能超过 10MB", 413);
     }
 
-    const formData = await request.formData();
+    const upload = await readUploadForm(request, MAX_BODY_SIZE);
+    if (!upload.ok) return upload.response;
+    const formData = upload.data;
     const file = formData.get("file");
-    if (!(file instanceof File)) {
+    if (!file || typeof file === "string") {
       return fail("请选择要上传的图片文件", 400);
     }
 
@@ -75,29 +79,28 @@ export async function POST(request: Request) {
     }
 
     let bytes = Buffer.from(await file.arrayBuffer());
-    const extension = detectImageType(bytes);
+    let extension = detectImageType(bytes);
     if (extension === "svg") {
-      let svgContent = bytes.toString("utf8");
-      // Remove script tags and their content
-      svgContent = svgContent.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
-      // Remove on* event handlers
-      svgContent = svgContent.replace(/\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-      // Remove javascript: protocol references
-      svgContent = svgContent.replace(/javascript\s*:/gi, "");
-      bytes = Buffer.from(svgContent, "utf8");
+      try {
+        bytes = await sharp(bytes, { limitInputPixels: 25_000_000 }).png().toBuffer();
+        extension = "png";
+      } catch {
+        return fail("SVG 无法转换为安全图片，请上传 PNG 或 JPG", 400);
+      }
     }
     if (!extension) {
       return fail("仅支持 JPG / PNG / WebP / GIF / SVG 格式的图片", 400);
     }
 
-    const filename = `${Date.now()}-${randomUUID()}.${extension}`;
+    if (bytes.length > MAX_SIZE) return fail("转换后的图片超过 10MB", 413);
+    const filename = `${createHash("sha256").update(bytes).digest("hex")}.${extension}`;
     const uploadDir = path.join(process.cwd(), "public", "uploads", userId, "images");
     const filePath = path.join(uploadDir, filename);
 
     await mkdir(uploadDir, { recursive: true });
-    await writeFile(filePath, bytes);
+    const duplicate = await storeUpload(filePath, bytes);
 
-    return ok({ url: `/uploads/${userId}/images/${filename}`, filename }, { status: 201 });
+    return ok({ url: `/uploads/${userId}/images/${filename}`, filename, duplicate }, { status: 201 });
   } catch (error) {
     console.error("图片上传失败：", error);
     return fail("上传失败，请稍后重试", 500);

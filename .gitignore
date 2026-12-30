@@ -48,6 +48,8 @@ yarn-error.log*
 /scaffold-tmp
 
 # vercel
+/storage/backups/
+/storage/maintenance/
 .vercel
 
 # typescript

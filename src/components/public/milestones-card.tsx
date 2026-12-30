@@ -21,10 +21,8 @@ export function MilestonesCard({
 }) {
   return (
     <HudPanel
-      index="03"
-      en="TIMELINE"
       zh="重要日期"
-      meta={rows.length > 0 ? `共 ${rows.length}` : "EMPTY"}
+      meta={rows.length > 0 ? `共 ${rows.length}` : null}
       className={className}
       bodyClassName="px-5 py-4"
     >

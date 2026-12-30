@@ -27,10 +27,11 @@ export const metadata = { title: "文章管理" };
 const PAGE_SIZE = 10;
 
 export default async function AdminPostsPage({
-  searchParams,
+  searchParams: queryParams,
 }: {
-  searchParams: { page?: string; search?: string; status?: string };
+  searchParams: Promise<{ page?: string; search?: string; status?: string }>;
 }) {
+  const searchParams = await queryParams;
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
@@ -40,7 +41,7 @@ export default async function AdminPostsPage({
   const status = searchParams.status ?? "";
 
   const authorScope =
-    session.user.role === "ADMIN" ? {} : { authorId: session.user.id };
+    { authorId: session.user.id };
 
   const where: Record<string, unknown> = { type: "POST", ...authorScope };
   if (status === "DRAFT" || status === "PUBLISHED") where.status = status;

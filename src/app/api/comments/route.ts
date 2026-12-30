@@ -1,3 +1,4 @@
+import { siteOwnerUsername } from "@/lib/site-owner";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { commentSchema } from "@/lib/validators";
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
     if (!postId) return fail("缺少文章 ID", 400);
 
     const comments = await prisma.comment.findMany({
-      where: { postId, isApproved: true },
+      where: { postId, isApproved: true, post: { author: { username: siteOwnerUsername() }, status: "PUBLISHED", publishedAt: { lte: new Date() }, deletedAt: null } },
       orderBy: { createdAt: "asc" },
       select: commentSelect,
     });
@@ -65,16 +66,16 @@ export async function POST(request: NextRequest) {
 
     // 校验文章存在且已发布
     const post = await prisma.post.findUnique({
-      where: { id: parsed.data.postId },
-      select: { id: true, status: true },
+      where: { id: parsed.data.postId, author: { username: siteOwnerUsername() }, status: "PUBLISHED", publishedAt: { lte: new Date() }, deletedAt: null },
+      select: { id: true },
     });
-    if (!post || post.status !== "PUBLISHED") return fail("文章不存在", 404);
+    if (!post) return fail("文章不存在", 404);
 
     // 归一化 parentId 到顶层
     let parentId: string | null = parsed.data.parentId || null;
     if (parentId) {
       const parent = await prisma.comment.findUnique({
-        where: { id: parentId },
+        where: { id: parentId, postId: post.id },
         select: { parentId: true },
       });
       if (!parent) return fail("回复的评论不存在", 400);

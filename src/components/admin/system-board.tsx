@@ -92,7 +92,7 @@ export function SystemBoard({ variant }: { variant: "admin" | "public" }) {
       icon: KeyRound,
       title: "登录墙",
       sub: "NextAuth · withAuth",
-      desc: "全站登录墙：未登录一律跳 /login 并带 callbackUrl，仅 /login、/register、验证码、RSS 与静态资源豁免。",
+      desc: "未登录访问前台或后台时统一跳转到 /login，并保留原访问地址。",
       status: { tone: "muted", label: "就绪" },
     },
     {

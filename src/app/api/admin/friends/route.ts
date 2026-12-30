@@ -1,3 +1,4 @@
+import { createContentOnce } from "@/lib/create-content-once";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { friendSchema } from "@/lib/validators";
@@ -36,18 +37,22 @@ export async function POST(request: NextRequest) {
     const parsed = friendSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
-    const max = await prisma.friend.aggregate({ _max: { sortOrder: true } });
+    const max = await prisma.friend.aggregate({ where: ownerWhere(session), _max: { sortOrder: true } });
     const sortOrder = (max._max.sortOrder ?? -1) + 1;
 
-    const friend = await prisma.friend.create({
-      data: {
-        name: parsed.data.name,
-        url: parsed.data.url,
-        avatar: parsed.data.avatar || null,
-        description: parsed.data.description || null,
-        sortOrder,
-        userId: session.user.id,
-      },
+    const friend = await createContentOnce(request, session.user.id, {
+      find: id => prisma.friend.findUnique({ where: { id } }),
+      create: id => prisma.friend.create({
+        data: {
+          ...(id ? { id } : {}),
+          name: parsed.data.name,
+          url: parsed.data.url,
+          avatar: parsed.data.avatar || null,
+          description: parsed.data.description || null,
+          sortOrder,
+          userId: session.user.id,
+        },
+      }),
     });
     return ok(friend, { status: 201 });
   } catch (error) {

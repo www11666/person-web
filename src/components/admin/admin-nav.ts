@@ -14,10 +14,10 @@ import {
   Target,
   CalendarHeart,
   UserCircle,
-  Users,
   Settings,
   Network,
   Globe,
+  Trash2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,11 +47,13 @@ export const NAV_GROUPS = [
 ] as const;
 
 export const ADMIN_NAV: AdminNavItem[] = [
-  { href: "/admin/dashboard", label: "仪表盘", en: "dashboard overview", code: "00", icon: LayoutDashboard, group: "总览" },
+  { href: "/admin/maintenance", label: "备份与维护", en: "backup restore maintenance errors", code: "19", icon: Settings, group: "系统", adminOnly: true },
+  { href: "/admin/dashboard", label: "我的工作台", en: "dashboard overview workspace", code: "00", icon: LayoutDashboard, group: "总览" },
   { href: "/admin/posts", label: "文章管理", en: "posts", code: "01", icon: FileText, group: "创作" },
   { href: "/admin/essays", label: "杂谈管理", en: "essays", code: "02", icon: Newspaper, group: "创作" },
   { href: "/admin/notes", label: "说说管理", en: "notes moments", code: "03", icon: StickyNote, group: "创作" },
   { href: "/admin/projects", label: "项目管理", en: "projects", code: "04", icon: FolderGit2, group: "创作" },
+  { href: "/admin/trash", label: "回收站", en: "trash restore", code: "15", icon: Trash2, group: "创作" },
   { href: "/admin/comments", label: "评论审核", en: "comments moderation", code: "05", icon: MessageSquare, group: "社区" },
   { href: "/admin/friends", label: "友链管理", en: "friends links", code: "06", icon: Link2, group: "社区" },
   { href: "/admin/photos", label: "照片管理", en: "photos gallery", code: "07", icon: ImageIcon, group: "媒体" },
@@ -62,8 +64,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { href: "/admin/goals", label: "目标管理", en: "goals", code: "12", icon: Target, group: "体系" },
   { href: "/admin/milestones", label: "重要日期", en: "milestones dates", code: "13", icon: CalendarHeart, group: "体系" },
   // 个人资料是每个登录用户自己的（昵称/头像/密码），后端为 requireUser，非管理员亦可见
-  { href: "/admin/profile", label: "个人资料", en: "profile account", code: "14", icon: UserCircle, group: "系统" },
-  { href: "/admin/users", label: "用户管理", en: "users", code: "15", icon: Users, group: "系统", adminOnly: true },
+  { href: "/admin/profile", label: "个人资料", en: "profile account", code: "14", icon: UserCircle, group: "总览" },
   { href: "/admin/settings", label: "站点设置", en: "site settings", code: "16", icon: Settings, group: "系统", adminOnly: true },
   // 系统架构两页分画：后台写路径 / 前台读路径（全站在登录墙内），均含宿主指标，仅管理员可见
   { href: "/admin/system", label: "后台架构", en: "admin system architecture", code: "17", icon: Network, group: "系统", adminOnly: true },

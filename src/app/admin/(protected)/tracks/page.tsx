@@ -1,7 +1,7 @@
+import { BatchMediaUpload } from "@/components/admin/batch-media-upload";
 import Link from "next/link";
 import { Disc3, Link2, Music, Plus, Upload } from "lucide-react";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
@@ -29,11 +29,10 @@ function sourceFlag(sourceType: string) {
 }
 
 export default async function AdminTracksPage() {
-  const session = await getServerSession(authOptions);
+  const session = await requireUser();
   if (!session) redirect("/login");
 
-  const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+  const userScope = { userId: session.user.id };
 
   const tracks = await prisma.track.findMany({
     where: { ...userScope },
@@ -75,6 +74,7 @@ export default async function AdminTracksPage() {
           </Link>
         }
       />
+      <BatchMediaUpload kind="tracks" />
 
       {/* —— 阵列读数 —— */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

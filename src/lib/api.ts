@@ -1,10 +1,13 @@
 /**
  * API 路由通用工具：统一响应格式 + 后台鉴权
  */
+import { boundedBody } from "@/lib/bounded-body";
+import { recordFailure } from "@/lib/maintenance";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import type { Session } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { isSiteOwner } from "@/lib/site-owner";
 import type { ApiResponse } from "@/types";
 
 /** 成功响应 */
@@ -17,40 +20,31 @@ export function ok<T>(data: T, init?: ResponseInit): NextResponse<ApiResponse<T>
 
 /** 失败响应 */
 export function fail(message: string, status = 400): NextResponse<ApiResponse<null>> {
+  if (status >= 500) void recordFailure(message);
   return NextResponse.json<ApiResponse<null>>(
     { success: false, data: null, error: message },
     { status }
   );
 }
 
-/** 登录即可（USER 或 ADMIN），未登录返回 null */
+/** 获取已登录的站主会话 */
 export async function requireUser(): Promise<Session | null> {
   const session = await getServerSession(authOptions);
-  if (!session) return null;
+  if (!session?.user?.id || !isSiteOwner(session.user)) return null;
   return session;
 }
 
-/** 仅 ADMIN 返回 session，否则 null */
-export async function requireAdmin(): Promise<Session | null> {
-  const session = await requireUser();
-  if (!session || session.user.role !== "ADMIN") return null;
-  return session;
-}
+/** 后台管理仅对站主开放。 */
+export const requireAdmin = requireUser;
 
-/**
- * 构建按归属过滤的 where：
- *  USER  → { [ownerField]: session.user.id }
- *  ADMIN → 传 userId 则 { [ownerField]: userId }，否则 {}（全部可见）
- */
+/** 按当前站主的 ID 过滤。 */
+export function ownerWhere(session: Session): { userId: string };
+export function ownerWhere(session: Session, ownerField: "authorId"): { authorId: string };
 export function ownerWhere(
   session: Session,
-  ownerField: "authorId" | "userId" = "userId",
-  userId?: string
-): Record<string, unknown> {
-  if (session.user.role === "ADMIN") {
-    return userId ? { [ownerField]: userId } : {};
-  }
-  return { [ownerField]: session.user.id };
+  ownerField: "authorId" | "userId" = "userId"
+): { authorId: string } | { userId: string } {
+  return ownerField === "authorId" ? { authorId: session.user.id } : { userId: session.user.id };
 }
 
 /** 统一错误处理：返回 500 */
@@ -86,8 +80,23 @@ type JsonBodyResult =
 /** 解析 JSON 请求体：格式非法时返回 400（而非落到 500） */
 export async function readJsonBody(request: Request): Promise<JsonBodyResult> {
   try {
-    return { ok: true, data: await request.json() };
+    const bytes = await boundedBody(request, 1024 * 1024);
+    if (!bytes) return { ok: false, response: fail("请求内容超过 1 MB，请缩短后再试", 413) };
+    const data: unknown = JSON.parse(bytes.toString("utf8"));
+    if (!data || typeof data !== "object" || Array.isArray(data)) return { ok: false, response: fail("请求内容必须是 JSON 对象", 400) };
+    return { ok: true, data };
   } catch {
     return { ok: false, response: fail("请求体格式错误", 400) };
+  }
+}
+
+export async function readUploadForm(request: Request, maxBytes: number) {
+  const bytes = await boundedBody(request, maxBytes);
+  if (!bytes) return { ok: false, response: fail("上传内容超过大小限制", 413) } as const;
+  try {
+    const data = await new Response(new Uint8Array(bytes), { headers: request.headers }).formData();
+    return { ok: true, data } as const;
+  } catch {
+    return { ok: false, response: fail("请选择文件后重试", 400) } as const;
   }
 }

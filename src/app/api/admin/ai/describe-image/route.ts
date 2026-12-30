@@ -1,7 +1,8 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
-import { fail, ok, requireUser } from "@/lib/api";
+import { boundedBody } from "@/lib/bounded-body";
+import { fail, ok, requireUser, readJsonBody } from "@/lib/api";
 
 const GLM_ENDPOINT = "https://open.bigmodel.cn/api/paas/v4/chat/completions";
 const GLM_MODEL = "glm-4v-flash";
@@ -26,7 +27,9 @@ async function toJpegDataUrl(src: string): Promise<string> {
   let buffer: Buffer;
   if (src.startsWith("/uploads/")) {
     if (src.includes("..")) throw new Error("BAD_SRC");
-    buffer = await readFile(path.join(process.cwd(), "public", src));
+    const file = path.join(process.cwd(), "public", src);
+    if ((await stat(file)).size > MAX_REMOTE_SIZE) throw new Error("TOO_LARGE");
+    buffer = await readFile(file);
   } else {
     let url: URL;
     try {
@@ -37,15 +40,17 @@ async function toJpegDataUrl(src: string): Promise<string> {
     if ((url.protocol !== "http:" && url.protocol !== "https:") || isPrivateHost(url.hostname)) {
       throw new Error("BAD_SRC");
     }
-    const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT) });
+    const allowed = (process.env.AI_IMAGE_HOSTS ?? "").split(",").map(host => host.trim().toLowerCase());
+    if (url.protocol !== "https:" || url.username || url.password || url.port || !allowed.includes(url.hostname)) throw new Error("UNTRUSTED_HOST");
+    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(REQUEST_TIMEOUT) });
     if (!response.ok) throw new Error("FETCH_FAILED");
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.startsWith("image/")) throw new Error("NOT_IMAGE");
-    const arrayBuffer = await response.arrayBuffer();
-    if (arrayBuffer.byteLength > MAX_REMOTE_SIZE) throw new Error("TOO_LARGE");
-    buffer = Buffer.from(arrayBuffer);
+    const bytes = await boundedBody(response, MAX_REMOTE_SIZE);
+    if (!bytes) throw new Error("TOO_LARGE");
+    buffer = bytes;
   }
-  const jpeg = await sharp(buffer)
+  const jpeg = await sharp(buffer, { limitInputPixels: 40_000_000 })
     .rotate() // 按 EXIF 摆正方向
     .resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true })
     .jpeg({ quality: 80 })
@@ -102,15 +107,19 @@ export async function POST(request: Request) {
   if (!session) return fail("未登录", 401);
 
   try {
-    const body = (await request.json()) as { src?: string };
-    const src = typeof body.src === "string" ? body.src.trim() : "";
+    const result = await readJsonBody(request);
+    if (!result.ok) return result.response;
+    const body = result.data as { src?: string } | null;
+    const src = typeof body?.src === "string" ? body.src.trim() : "";
     if (!src) return fail("缺少图片地址", 400);
 
+    if (!process.env.ZHIPU_API_KEY) return fail("AI 服务未配置，请手动填写描述", 503);
     const dataUrl = await toJpegDataUrl(src);
     const description = await generateDescription(dataUrl);
     return ok({ description });
   } catch (error) {
     const code = error instanceof Error ? error.message : "";
+    if (code === "UNTRUSTED_HOST") return fail("请上传图片后生成图注，或配置受信任的图片域名", 400);
     if (code === "BAD_SRC") return fail("图片地址无效", 400);
     if (code === "NOT_IMAGE") return fail("该地址不是图片", 400);
     if (code === "TOO_LARGE") return fail("图片文件过大", 400);

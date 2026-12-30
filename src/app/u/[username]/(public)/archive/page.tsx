@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser } from "@/lib/site";
-import { PageHeader } from "@/components/public/page-header";
+import { CollectionHeader } from "@/components/public/collection-header";
 import { ArchiveIndex, type ArchiveGroup } from "@/components/public/archive-index";
 import { EmptyState } from "@/components/ui/empty-state";
 
@@ -18,7 +18,8 @@ function monthDay(date: Date): string {
   return `${String(date.getMonth() + 1).padStart(2, "0")}.${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export default async function ArchivePage({ params }: { params: { username: string } }) {
+export default async function ArchivePage({ params: routeParams }: { params: Promise<{ username: string }> }) {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
@@ -26,11 +27,11 @@ export default async function ArchivePage({ params }: { params: { username: stri
     where: {
       type: "POST",
       status: "PUBLISHED",
-      publishedAt: { not: null },
+      publishedAt: { lte: new Date() },
       authorId: user.id,
     },
     orderBy: { publishedAt: "desc" },
-    select: { title: true, slug: true, publishedAt: true, coverImage: true },
+    select: { title: true, slug: true, publishedAt: true },
   });
 
   /* 按年分卷；Map 保持插入序（倒序年卷）；日期序列化为纯字符串再交给客户端 */
@@ -43,7 +44,6 @@ export default async function ArchivePage({ params }: { params: { username: stri
       slug: post.slug,
       title: post.title,
       date: monthDay(post.publishedAt),
-      coverImage: post.coverImage,
     });
     groups.set(key, items);
   }
@@ -53,11 +53,8 @@ export default async function ArchivePage({ params }: { params: { username: stri
   }));
 
   return (
-    <div className="flex flex-col gap-10">
-      <PageHeader
-        title="归档"
-        description={`共 ${posts.length} 篇文章，按发布时间收录`}
-      />
+    <div className="flex flex-col gap-6 sm:gap-8">
+      <CollectionHeader section="archive" ownerId={user.id} description={`共 ${posts.length} 篇文章 · 按年份浏览`} />
 
       {posts.length === 0 ? (
         <EmptyState title="暂无归档文章" />

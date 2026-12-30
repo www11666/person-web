@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteOwnerUsername } from "@/lib/site-owner";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   );
   const now = new Date();
 
+  const username = siteOwnerUsername();
   const users = await prisma.user.findMany({
+    where: { username },
     select: { username: true },
   });
 
@@ -30,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
 
   const posts = await prisma.post.findMany({
-    where: { status: "PUBLISHED", publishedAt: { not: null } },
+    where: { author: { username }, status: "PUBLISHED", publishedAt: { lte: now } },
     orderBy: { publishedAt: "desc" },
     select: {
       slug: true,

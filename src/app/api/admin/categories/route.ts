@@ -21,7 +21,7 @@ export async function GET() {
       where: ownerWhere(session),
       orderBy: { createdAt: "asc" },
       include: {
-        _count: { select: { posts: true } },
+        _count: { select: { posts: { where: { authorId: session.user.id, deletedAt: null } } } },
       },
     });
     return ok(categories);

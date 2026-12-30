@@ -3,10 +3,10 @@
 # 生产环境：Next.js + PostgreSQL + Prisma
 # ==========================================
 
-FROM node:20-alpine
+FROM node:24-alpine
 
 # 启用 pnpm
-RUN corepack enable
+RUN corepack enable && corepack prepare pnpm@11.25.0 --activate
 
 WORKDIR /app
 
@@ -33,7 +33,7 @@ ENV NEXT_PUBLIC_GISCUS_CATEGORY=$NEXT_PUBLIC_GISCUS_CATEGORY
 ENV NEXT_PUBLIC_GISCUS_CATEGORY_ID=$NEXT_PUBLIC_GISCUS_CATEGORY_ID
 
 # 使用 PostgreSQL Schema 生成 Prisma Client 并构建 Next.js
-RUN pnpm db:generate:prod && next build
+RUN mkdir -p public/uploads storage/uploads && pnpm db:generate:prod && pnpm exec next build
 
 ENV NODE_ENV=production
 ENV PORT=3000

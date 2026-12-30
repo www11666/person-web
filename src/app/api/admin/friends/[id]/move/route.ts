@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { ok, fail, requireUser, handleApiError, readJsonBody } from "@/lib/api";
 
 /** 上移 / 下移（交换与相邻项的 sortOrder） */
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
@@ -13,10 +14,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (direction !== "up" && direction !== "down") return fail("方向参数错误", 400);
 
     const current = await prisma.friend.findFirst({
-      where:
-        session.user.role === "ADMIN"
-          ? { id: params.id }
-          : { id: params.id, userId: session.user.id },
+      where: { id: params.id, userId: session.user.id },
       select: { id: true, userId: true, sortOrder: true },
     });
     if (!current) return fail("友链不存在", 404);
@@ -33,11 +31,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
     await prisma.$transaction([
       prisma.friend.update({
-        where: { id: current.id },
+        where: { id: current.id, userId: session.user.id },
         data: { sortOrder: neighbor.sortOrder },
       }),
       prisma.friend.update({
-        where: { id: neighbor.id },
+        where: { id: neighbor.id, userId: session.user.id },
         data: { sortOrder: current.sortOrder },
       }),
     ]);

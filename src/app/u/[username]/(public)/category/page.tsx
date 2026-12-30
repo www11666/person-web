@@ -13,7 +13,8 @@ export const metadata: Metadata = {
   description: "按分类浏览全部文章",
 };
 
-export default async function CategoryListPage({ params }: { params: { username: string } }) {
+export default async function CategoryListPage({ params: routeParams }: { params: Promise<{ username: string }> }) {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
@@ -26,7 +27,7 @@ export default async function CategoryListPage({ params }: { params: { username:
       description: true,
       _count: {
         select: {
-          posts: { where: { type: "POST", status: "PUBLISHED", publishedAt: { not: null } } },
+          posts: { where: { deletedAt: null, type: "POST", status: "PUBLISHED", publishedAt: { lte: new Date() } } },
         },
       },
     },

@@ -36,7 +36,7 @@ export default async function AdminNotesPage() {
   if (!session) redirect("/login");
 
   const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+    { userId: session.user.id };
 
   const notes = await prisma.note.findMany({
     where: { ...userScope },

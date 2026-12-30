@@ -18,13 +18,11 @@ export function ViewCounter({
   useEffect(() => {
     if (counted.current) return;
     counted.current = true;
-    fetch(`/api/posts/${slug}?user=${encodeURIComponent(username)}`, { method: "GET" })
+    fetch(`/api/posts/${encodeURIComponent(slug)}?user=${encodeURIComponent(username)}`, { method: "GET" })
       .then((response) => response.json())
       .then((result: { success?: boolean; data?: { views?: number } }) => {
         if (result?.success && typeof result.data?.views === "number") {
           setViews(result.data.views);
-        } else {
-          setViews((value) => value + 1);
         }
       })
       .catch(() => {

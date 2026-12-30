@@ -1,7 +1,10 @@
 "use client";
 
+import { useSaveHeaders } from "./use-save-headers";
+
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useFormDraft } from "./use-form-draft";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,57 +16,82 @@ import { wallpaperSchema } from "@/lib/validators";
 
 type WallpaperFormValues = z.infer<typeof wallpaperSchema>;
 
-type UploadKind = "video" | "web";
+type UploadKind = "video" | "web" | "image";
 
 const UPLOAD_CONFIG: Record<UploadKind, { accept: string; endpoint: string; hint: string; label: string }> = {
+  image: { accept: "image/jpeg,image/png,image/webp", endpoint: "/api/admin/upload/image", hint: "JPG、PNG 或 WebP 图片，最大 10 MB。", label: "选择图片" },
   video: {
     accept: "video/mp4,video/webm,image/gif",
     endpoint: "/api/admin/upload/video",
-    hint: "支持 MP4 / WebM / GIF，最大 200MB（Wallpaper Engine 壁纸可直接上传）",
+    hint: "MP4、WebM 或 GIF，最大 200 MB。视频能否播放取决于浏览器支持的编码。",
     label: "选择视频 / GIF 文件",
   },
   web: {
     accept: ".zip",
     endpoint: "/api/admin/upload/wallpaper-zip",
-    hint: "上传壁纸文件夹打包的 zip（需含 index.html），最大 100MB",
+    hint: "上传包含 index.html 和本地资源的 ZIP，可多包一层文件夹，最大 100 MB。Wallpaper Engine 专用接口可能无法运行。",
     label: "选择 zip 压缩包",
   },
 };
 
 export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
   const router = useRouter();
+  const saveHeaders = useSaveHeaders();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [kind, setKind] = useState<UploadKind>(initialKind ?? "video");
+
   const [uploading, setUploading] = useState(false);
-  const [src, setSrc] = useState("");
-  const [srcType, setSrcType] = useState<string | null>(null); // 上传接口魔数检测出的真实类型（gif / video）
-  const [poster, setPoster] = useState("");
+
+
+
   const [posterUploading, setPosterUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const posterInputRef = useRef<HTMLInputElement>(null);
 
+  const form = useForm<z.input<typeof wallpaperSchema>, unknown, WallpaperFormValues>({
+    resolver: zodResolver(wallpaperSchema),
+    defaultValues: { name: "", type: initialKind ?? "video", src: "", poster: "" },
+  });
   const {
     register,
     handleSubmit,
     setValue,
+    getValues,
+    watch,
     formState: { errors },
-  } = useForm<WallpaperFormValues>({
-    resolver: zodResolver(wallpaperSchema),
-    defaultValues: { name: "", type: "video", src: "", poster: "" },
-  });
+  } = form;
+  const draft = useFormDraft(form, "wallpaper");
+
+  const actualType = watch("type");
+  const kind: UploadKind = actualType === "gif" ? "video" : actualType;
+  const src = watch("src");
+  const poster = watch("poster") ?? "";
+  const srcType = actualType;
+  const setSrc = (value: string) => setValue("src", value, { shouldDirty: true });
+  const setPoster = (value: string) => setValue("poster", value, { shouldDirty: true });
+  const setSrcType = (value: string | null) => { if (value === "gif" || value === "video") setValue("type", value); };
 
   function switchKind(next: UploadKind) {
     if (next === kind) return;
-    setKind(next);
+
     setValue("type", next); // 同步 react-hook-form 内部状态
     setSrc(""); // 类型切换后旧文件地址失效，清空重传
     setSrcType(null);
+    setValue("src", "");
+    setPoster("");
+    setValue("poster", "");
+    setError(null);
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    e.target.value = "";
+    const limit = kind === "image" ? 10 : kind === "web" ? 100 : 200;
+    if (file.size > limit * 1024 * 1024) {
+      setError(`文件超过 ${limit} MB，请压缩后重试。`);
+      return;
+    }
     setUploading(true);
     setError(null);
     try {
@@ -77,6 +105,12 @@ export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
         setUploading(false);
         return;
       }
+      if (kind === "image" && !/\.(?:jpg|png|webp)$/i.test(result.data!.url)) {
+        setError("请选择 JPG、PNG 或 WebP 图片");
+        setUploading(false);
+        return;
+      }
+      if (!getValues("name").trim()) setValue("name", file.name.replace(/\.[^.]+$/, "").slice(0, 50));
       setSrc(result.data!.url);
       setSrcType(result.data!.type ?? null);
       setValue("src", result.data!.url); // 同步到 react-hook-form，确保提交时值存在
@@ -117,7 +151,7 @@ export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
       const payload = { ...values, type: srcType ?? kind, src, poster };
       const response = await fetch("/api/admin/wallpapers", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: saveHeaders(payload),
         body: JSON.stringify(payload),
       });
       const result = (await response.json()) as { success: boolean; error?: string | null };
@@ -126,6 +160,7 @@ export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
         setSaving(false);
         return;
       }
+      draft.markSaved();
       router.push("/admin/wallpapers");
       router.refresh();
     } catch {
@@ -136,14 +171,18 @@ export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex max-w-2xl flex-col gap-5">
+      {draft.notice}
       {/* 壁纸类型 */}
       <div className="flex flex-col gap-2">
         <Label>壁纸类型</Label>
-        <div className="flex gap-2">
+        <p className="text-xs leading-5 text-muted-foreground">工坊项目请先确认类型。Scene（.pkg）和应用程序（.exe）不能直接运行，可使用项目提供的图片或视频。</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant={kind === "image" ? "primary" : "outline"} size="sm" disabled={uploading || posterUploading || saving} onClick={() => switchKind("image")}>图片壁纸</Button>
           <Button
             type="button"
             variant={kind === "video" ? "primary" : "outline"}
             size="sm"
+            disabled={uploading || posterUploading || saving}
             onClick={() => switchKind("video")}
           >
             <Film className="mr-1.5 h-3.5 w-3.5" />
@@ -153,6 +192,7 @@ export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
             type="button"
             variant={kind === "web" ? "primary" : "outline"}
             size="sm"
+            disabled={uploading || posterUploading || saving}
             onClick={() => switchKind("web")}
           >
             <Globe className="mr-1.5 h-3.5 w-3.5" />
@@ -181,7 +221,14 @@ export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
           {uploading ? "上传中..." : src ? "重新选择文件" : UPLOAD_CONFIG[kind].label}
         </Button>
         <p className="text-xs text-muted-foreground">{UPLOAD_CONFIG[kind].hint}</p>
-        {src && <p className="text-xs text-green-600 dark:text-green-400">✓ 文件已上传</p>}
+        {src && <div className="space-y-2">
+          <p role="status" className="text-xs text-muted-foreground">已上传，可以保存壁纸。</p>
+          {kind === "video" && srcType !== "gif" && <video src={src} controls muted playsInline preload="metadata" className="max-h-48 rounded-lg" />}
+          {(kind === "image" || srcType === "gif") && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={src} alt="壁纸预览" className="max-h-48 rounded-lg object-contain" />
+          )}
+        </div>}
       </div>
 
       {/* 封面图（仅视频壁纸，可选） */}
@@ -225,11 +272,11 @@ export function WallpaperForm({ initialKind }: { initialKind?: UploadKind }) {
       <input type="hidden" {...register("type")} value={kind} />
 
       {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.push("/admin/wallpapers")} disabled={saving}>
+      <div className="editor-actions flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => { if (draft.canLeave()) router.push("/admin/wallpapers"); }} disabled={saving}>
           取消
         </Button>
-        <Button type="submit" loading={saving}>添加壁纸</Button>
+        <Button type="submit" disabled={!src || uploading || posterUploading || saving} loading={saving}>添加壁纸</Button>
       </div>
     </form>
   );

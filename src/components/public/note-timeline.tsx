@@ -59,8 +59,9 @@ export function NoteTimeline({ notes }: { notes: NoteListItem[] }) {
               return (
                 <Spotlight
                   key={note.id}
+                  id={`note-${note.id}`}
                   as="li"
-                  className="ink-rise spot-row group relative rounded-lg py-5 pl-6 pr-2 sm:pl-7"
+                  className="ink-rise spot-row group relative scroll-mt-20 rounded-lg py-5 pl-6 pr-2 sm:pl-7"
                   style={{ "--rise-i": i + 1 } as React.CSSProperties}
                 >
                   {/* 脊线节点：hover 点亮并放大 */}

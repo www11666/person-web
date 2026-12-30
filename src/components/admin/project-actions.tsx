@@ -75,8 +75,9 @@ export function ProjectActions({ id, title }: { id: string; title: string }) {
       {error && <p className="text-xs text-destructive">{error}</p>}
       <ConfirmDialog
         open={confirmOpen}
-        title="删除项目"
-        description={`确定要删除《${title}》吗？删除后无法恢复。`}
+        title="移入回收站"
+        confirmText="移入回收站"
+        description={`《${title}》会立即下线，可在回收站恢复。`}
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setConfirmOpen(false)}

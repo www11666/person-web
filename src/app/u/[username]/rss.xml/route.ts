@@ -26,7 +26,8 @@ function stripMarkdown(markdown: string): string {
     .trim();
 }
 
-export async function GET(_request: Request, { params }: { params: { username: string } }) {
+export async function GET(_request: Request, { params: routeParams }: { params: Promise<{ username: string }> }) {
+  const params = await routeParams;
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(
     /\/$/,
     ""
@@ -41,7 +42,7 @@ export async function GET(_request: Request, { params }: { params: { username: s
     where: {
       type: "POST",
       status: "PUBLISHED",
-      publishedAt: { not: null },
+      publishedAt: { lte: new Date() },
       authorId: user.id,
     },
     orderBy: { publishedAt: "desc" },

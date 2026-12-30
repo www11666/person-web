@@ -60,13 +60,21 @@ export async function GET(request: NextRequest) {
     let finalUrl = raw;
     let html = "";
     try {
-      const res = await fetch(raw, {
-        redirect: "follow",
-        headers: { "User-Agent": UA },
-        signal: AbortSignal.timeout(8000),
-      });
-      finalUrl = res.url || raw;
-      if (isAllowedUrl(finalUrl)) html = await res.text();
+      const signal = AbortSignal.timeout(8000);
+      for (let hop = 0; hop < 5; hop++) {
+        const res = await fetch(finalUrl, { redirect: "manual", headers: { "User-Agent": UA }, signal });
+        const location = res.headers.get("location");
+        if (res.status >= 300 && res.status < 400 && location) {
+          await res.body?.cancel();
+          const next = new URL(location, finalUrl).href;
+          if (!isAllowedUrl(next)) return fail("链接没有跳转到 QQ 音乐单曲页", 400);
+          finalUrl = next;
+          continue;
+        }
+        if (res.ok && res.headers.get("content-type")?.includes("text/html")) html = await res.text();
+        else await res.body?.cancel();
+        break;
+      }
     } catch {
       // 拉不到页面也能凭链接本身解析 songmid/songid
     }
@@ -75,7 +83,7 @@ export async function GET(request: NextRequest) {
       return fail("暂只支持单曲分享链接，歌单请逐首添加", 400);
     }
 
-    const midMatch = finalUrl.match(/songDetail\/([0-9A-Za-z]+)/) ?? finalUrl.match(/[?&]songmid=([0-9A-Za-z]+)/);
+    const midMatch = finalUrl.match(/\/(?:songDetail|song)\/([0-9A-Za-z]+)/i) ?? finalUrl.match(/[?&]songmid=([0-9A-Za-z]+)/);
     const idMatch = finalUrl.match(/[?&]songid=(\d+)/);
     // 新版分享链接的 songDetail 路径里可能是纯数字 songid，不能当成 songmid（songmid 恒含字母）
     const midCandidate = midMatch?.[1] ?? null;

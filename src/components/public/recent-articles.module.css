@@ -1,0 +1,31 @@
+.feature {
+  position: relative;
+}
+
+.feature::after {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / .48), transparent) 0 0 / 36% 100% no-repeat;
+  content: "";
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .feature::after {
+    animation: edge-glow 8s ease-in-out infinite;
+  }
+
+  .row > svg {
+    transition: transform 200ms ease-out;
+  }
+
+  .row:is(:hover, :focus-visible) > svg {
+    transform: translate(2px, -2px);
+  }
+
+  @keyframes edge-glow {
+    0%, 100% { background-position: 0 0; opacity: .42; }
+    50% { background-position: 100% 0; opacity: 1; }
+  }
+}

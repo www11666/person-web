@@ -55,8 +55,9 @@ export function NoteActions({ id }: { id: string }) {
       {error && <p className="text-xs text-destructive">{error}</p>}
       <ConfirmDialog
         open={confirmOpen}
-        title="删除说说"
-        description="确定删除这条说说吗？删除后无法恢复。"
+        title="移入回收站"
+        confirmText="移入回收站"
+        description="这条说说会立即下线，可在回收站恢复。"
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setConfirmOpen(false)}

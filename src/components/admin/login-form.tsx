@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { loginDestination } from "@/lib/login-destination";
 import { loginSchema } from "@/lib/validators";
 import { AuthField } from "@/components/public/auth-field";
 import { CaptchaField } from "@/components/public/captcha-field";
@@ -13,8 +13,7 @@ import { useCaptcha } from "@/components/admin/use-captcha";
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export function LoginForm() {
-  const router = useRouter();
+export function LoginForm({ focusUsername = false }: { focusUsername?: boolean }) {
   const [error, setError] = useState<string | null>(null);
   const [errorSeq, setErrorSeq] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -23,40 +22,47 @@ export function LoginForm() {
     register,
     handleSubmit,
     setValue,
+    setFocus,
     formState: { errors },
-  } = useForm<LoginFormValues>({
+  } = useForm<z.input<typeof loginSchema>, unknown, LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { username: "", password: "", captchaId: "", captchaCode: "" },
   });
 
-  const { captcha, refreshCaptcha } = useCaptcha(setValue);
+  const { captcha, captchaError, refreshCaptcha } = useCaptcha(setValue);
 
   async function onSubmit(values: LoginFormValues) {
+    if (loading || !captcha) return;
     setLoading(true);
     setError(null);
-    const result = await signIn("credentials", {
-      username: values.username,
-      password: values.password,
-      captchaId: values.captchaId,
-      captchaCode: values.captchaCode,
-      redirect: false,
-    });
-    setLoading(false);
+    try {
+      const result = await signIn("credentials", {
+        username: values.username,
+        password: values.password,
+        captchaId: values.captchaId,
+        captchaCode: values.captchaCode,
+        redirect: false,
+      });
 
-    if (result?.error) {
-      // 验证码一次即焚：任何失败都整组重签
+      if (!result?.ok || result.error) {
+        if (!result) throw new Error("Login request failed");
+        void refreshCaptcha();
+        const invalidCaptcha = result.error === "captcha_invalid";
+        setError(result.error === "login_rate_limited" ? "登录尝试过多，请在 15 分钟后重试。" : invalidCaptcha ? "验证码错误或已过期，请输入新验证码。" : "用户名或密码错误");
+        setErrorSeq(s => s + 1);
+        if (invalidCaptcha) setFocus("captchaCode");
+        setLoading(false);
+        return;
+      }
+
+      const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl");
+      window.location.assign(loginDestination(callbackUrl, window.location.origin, "/"));
+    } catch {
+      setError("暂时无法登录，请检查网络后重试。");
+      setErrorSeq(s => s + 1);
       void refreshCaptcha();
-      setError(
-        result.error === "captcha_invalid" ? "验证码错误或已过期，请重试" : "用户名或密码错误"
-      );
-      setErrorSeq((s) => s + 1);
-      return;
+      setLoading(false);
     }
-
-    // 尊重登录前访问的原始地址（中间件会附带 callbackUrl），并校验为站内路径以防开放重定向
-    const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl");
-    router.push(callbackUrl && callbackUrl.startsWith("/") ? callbackUrl : "/");
-    router.refresh();
   }
 
   return (
@@ -64,9 +70,10 @@ export function LoginForm() {
       <div className="animate-fade-up auth-d4">
         <AuthField
           id="username"
-          label="用户名 · USERNAME"
+          label="用户名"
           placeholder="请输入用户名"
           autoComplete="username"
+          autoFocus={focusUsername}
           error={errors.username?.message}
           {...register("username")}
         />
@@ -75,7 +82,7 @@ export function LoginForm() {
       <div className="animate-fade-up auth-d5">
         <AuthField
           id="password"
-          label="密码 · PASSWORD"
+          label="密码"
           placeholder="请输入密码"
           autoComplete="current-password"
           reveal
@@ -87,9 +94,11 @@ export function LoginForm() {
       <div className="animate-fade-up auth-d5">
         <CaptchaField
           id="captchaCode"
-          label="验证码 · CAPTCHA"
+          label="验证码"
           placeholder="输入图中字符"
           svg={captcha?.svg ?? null}
+          loadError={captchaError}
+          refreshDisabled={loading || (!captcha && !captchaError)}
           onRefresh={() => void refreshCaptcha()}
           error={errors.captchaCode?.message}
           {...register("captchaCode")}
@@ -103,7 +112,7 @@ export function LoginForm() {
       )}
 
       <div className="animate-fade-up auth-d6">
-        <button type="submit" className="auth-btn" disabled={loading} aria-busy={loading}>
+        <button type="submit" className="auth-btn" disabled={loading || !captcha} aria-busy={loading}>
           {loading && (
             <svg
               className="h-4 w-4 shrink-0 animate-spin"
@@ -126,7 +135,7 @@ export function LoginForm() {
               />
             </svg>
           )}
-          {loading ? "验印中" : "登录"}
+          {loading ? "登录中…" : "登录"}
         </button>
       </div>
     </form>

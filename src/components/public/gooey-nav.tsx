@@ -201,7 +201,7 @@ export function GooeyNav({ items, className }: GooeyNavProps) {
   /* ---- 点击处理 ---- */
   const handleClick = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>, index: number) => {
-      if (index === activeIndex) return;
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || index === activeIndex) return;
       setPendingHref(items[index].href);
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
       const canvasRect = canvasRef.current?.getBoundingClientRect();
@@ -212,7 +212,7 @@ export function GooeyNav({ items, className }: GooeyNavProps) {
         );
       }
     },
-    [activeIndex, emitParticles]
+    [activeIndex, emitParticles, items]
   );
 
   return (

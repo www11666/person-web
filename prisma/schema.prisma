@@ -40,6 +40,8 @@ model User {
 }
 
 model Post {
+  deletedAt DateTime?
+  publicShare PublicShare?
   id          String     @id @default(cuid())
   title       String
   slug        String
@@ -120,6 +122,9 @@ model SiteSetting {
 }
 
 model Project {
+  deletedAt DateTime?
+  details String @default("")
+  publicShare PublicShare?
   id          String   @id @default(cuid())
   title       String
   description String
@@ -136,6 +141,8 @@ model Project {
 }
 
 model Note {
+  deletedAt DateTime?
+  publicShare PublicShare?
   id        String   @id @default(cuid())
   content   String
   // JSON 数组字符串，应用层负责解析
@@ -182,6 +189,7 @@ model Track {
   id         String   @id @default(cuid())
   title      String
   artist     String
+  note       String?
   album      String?
   cover      String?
   src        String
@@ -284,4 +292,14 @@ model Milestone {
   createdAt DateTime @default(now())
 
   @@index([userId])
+}
+
+model PublicShare {
+  token     String   @id @default(uuid())
+  postId    String?  @unique
+  projectId String?  @unique
+  noteId    String?  @unique
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  note      Note?    @relation(fields: [noteId], references: [id], onDelete: Cascade)
 }

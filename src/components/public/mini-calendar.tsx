@@ -16,10 +16,6 @@ import { HudPanel } from "@/components/public/hud-panel";
 
 const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 
-const MONTH_EN = [
-  "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-  "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
-];
 
 /** 当日详情条行：纪念日 ● / 截止 ◆，挂靠目标第二行缩进 */
 function DetailRow({ item }: { item: CalendarItem }) {
@@ -119,21 +115,19 @@ export function MiniCalendar({
 
   return (
     <HudPanel
-      index="01"
-      en="CALENDAR"
       zh={
         <>
           {view.month} <span className="text-base">月</span>
         </>
       }
-      meta={`${view.year} · ${MONTH_EN[view.month - 1]}`}
+      meta={`${view.year} 年`}
       action={
         <>
           <button
             type="button"
             aria-label="上个月"
             onClick={() => shift(-1)}
-            className="press flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+            className="press flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -141,7 +135,7 @@ export function MiniCalendar({
             type="button"
             aria-label="下个月"
             onClick={() => shift(1)}
-            className="press flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+            className="press flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
           >
             <ChevronRight className="h-4 w-4" />
           </button>

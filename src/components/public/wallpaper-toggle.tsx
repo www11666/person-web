@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ImageOff, Wallpaper } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { applyWallpaperHidden, readWallpaperHidden } from "@/lib/wallpaper-pref";
+import { applyWallpaperHidden, readWallpaperHidden, subscribeWallpaperHidden } from "@/lib/wallpaper-pref";
 
 /** 前台壁纸显示开关：关闭时壁纸层隐藏、回落墨纹背景（偏好存 localStorage） */
 export function WallpaperToggle() {
@@ -11,8 +11,10 @@ export function WallpaperToggle() {
   const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
-    setHidden(readWallpaperHidden());
+    const sync = () => setHidden(readWallpaperHidden());
+    sync();
     setMounted(true);
+    return subscribeWallpaperHidden(sync);
   }, []);
 
   function toggle() {

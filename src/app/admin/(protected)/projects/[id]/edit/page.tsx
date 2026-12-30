@@ -1,3 +1,4 @@
+import { PublicShareControl } from "@/components/admin/public-share-control";
 import { notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -8,16 +9,14 @@ import type { ProjectListItem } from "@/types";
 
 export const metadata = { title: "编辑项目" };
 
-export default async function EditProjectPage({ params }: { params: { id: string } }) {
+export default async function EditProjectPage({ params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await getServerSession(authOptions);
   if (!session) notFound();
 
-  // 归属校验：USER 只能编辑自己的项目，ADMIN 可编辑任意项目
   const project = await prisma.project.findFirst({
-    where:
-      session.user.role === "ADMIN"
-        ? { id: params.id }
-        : { id: params.id, userId: session.user.id },
+    include: { publicShare: { select: { token: true } } },
+    where: { id: params.id, userId: session.user.id },
   });
   if (!project) notFound();
 
@@ -26,6 +25,7 @@ export default async function EditProjectPage({ params }: { params: { id: string
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-bold tracking-tight">编辑项目</h1>
       <ProjectForm project={formProject} />
+      {project.userId === session.user.id && <PublicShareControl kind="project" id={project.id} token={project.publicShare?.token ?? null} />}
     </div>
   );
 }

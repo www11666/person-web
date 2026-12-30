@@ -43,7 +43,7 @@ export function MarkdownEditor({ value, onChange }: MarkdownEditorProps) {
         ))}
       </div>
 
-      <div className="grid gap-2 lg:grid-cols-2">
+      <div className={cn("grid gap-2", view === "split" && "lg:grid-cols-2")}>
         {view !== "preview" && (
           <Textarea
             value={value}

@@ -45,7 +45,9 @@ export function SearchBar({ username }: { username: string }) {
         onBlur={() => {
           if (!keyword.trim()) setOpen(false);
         }}
-        placeholder="搜索文章..."
+        placeholder="搜索本站内容…"
+        aria-label="搜索本站内容"
+        maxLength={100}
         className="h-8 w-32 bg-transparent text-sm outline-none sm:w-44"
       />
     </form>

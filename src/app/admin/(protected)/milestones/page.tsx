@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { HudPageHeader } from "@/components/admin/hud-page-header";
@@ -9,11 +8,10 @@ import type { MilestoneListItem } from "@/types";
 export const metadata = { title: "重要日期" };
 
 export default async function AdminMilestonesPage() {
-  const session = await getServerSession(authOptions);
+  const session = await requireUser();
   if (!session) redirect("/login");
 
-  const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+  const userScope = { userId: session.user.id };
 
   const milestones = await prisma.milestone.findMany({
     where: { ...userScope },

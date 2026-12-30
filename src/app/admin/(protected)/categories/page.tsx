@@ -1,5 +1,4 @@
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { CategoryManager } from "@/components/admin/category-manager";
@@ -12,16 +11,15 @@ export const metadata = {
 };
 
 export default async function AdminCategoriesPage() {
-  const session = await getServerSession(authOptions);
+  const session = await requireUser();
   if (!session) redirect("/login");
 
-  const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+  const userScope = { userId: session.user.id };
 
   const categories = await prisma.category.findMany({
     where: { ...userScope },
     orderBy: { createdAt: "asc" },
-    include: { _count: { select: { posts: true } } },
+    include: { _count: { select: { posts: { where: { authorId: session.user.id, deletedAt: null } } } } },
   });
 
   const usedCount = categories.filter((c) => c._count.posts > 0).length;

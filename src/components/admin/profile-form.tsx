@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import { useFormDraft } from "./use-form-draft";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,7 +17,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PasswordForm } from "@/components/admin/password-form";
 import { profileSchema } from "@/lib/validators";
 
-type ProfileFormValues = z.infer<typeof profileSchema>;
+const profileFormSchema = profileSchema.extend({ linkRows: z.array(z.object({ key: z.string(), value: z.string() })).default([]) });
+type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 interface SocialLinkRow {
   key: string;
@@ -27,21 +29,16 @@ export function ProfileForm() {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [links, setLinks] = useState<SocialLinkRow[]>([]);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileSchema),
+
+  const form = useForm<z.input<typeof profileFormSchema>, unknown, ProfileFormValues>({
+    resolver: zodResolver(profileFormSchema),
     defaultValues: {
       name: "",
       avatar: "",
@@ -49,12 +46,27 @@ export function ProfileForm() {
       profession: "",
       personaTag: "",
       socialLinks: {},
+      linkRows: [],
     },
   });
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = form;
+  const draft = useFormDraft(form, "profile", undefined, !loading && !loadError);
 
+  const links = watch("linkRows") ?? [];
+  function setLinks(update: SocialLinkRow[] | ((previous: SocialLinkRow[]) => SocialLinkRow[])) {
+    setValue("linkRows", typeof update === "function" ? update(links) : update, { shouldDirty: true });
+  }
   const avatar = watch("avatar");
 
   useEffect(() => {
+    setLoading(true); setLoadError(null);
     fetch("/api/admin/profile")
       .then((response) => response.json())
       .then(
@@ -71,7 +83,8 @@ export function ProfileForm() {
             };
           }
         ) => {
-          if (result.success && result.data) {
+          if (!result.success || !result.data) throw new Error("加载失败");
+        if (result.success && result.data) {
             const socialLinks = result.data.socialLinks ?? {};
             reset({
               name: result.data.name ?? "",
@@ -80,18 +93,17 @@ export function ProfileForm() {
               profession: result.data.profession ?? "",
               personaTag: result.data.personaTag ?? "",
               socialLinks: {},
+              linkRows: Object.entries(socialLinks).map(([key, value]) => ({ key, value: value ?? "" })),
             });
-            setLinks(
-              Object.entries(socialLinks).map(([key, value]) => ({ key, value: value ?? "" }))
-            );
+
           }
         }
       )
       .catch(() => {
-        setError("加载个人资料失败");
+        setLoadError("加载个人资料失败");
       })
       .finally(() => setLoading(false));
-  }, [reset]);
+  }, [reset, loadAttempt]);
 
   async function handleUpload(file: File | undefined) {
     if (!file) return;
@@ -156,6 +168,7 @@ export function ProfileForm() {
         setError(result.error ?? "保存失败");
         return;
       }
+      draft.markSaved();
       setSuccess(true);
       router.refresh();
     } catch {
@@ -164,6 +177,8 @@ export function ProfileForm() {
       setSaving(false);
     }
   }
+
+  if (loadError) return <div role="alert" className="grid gap-3"><p>{loadError}</p><Button type="button" onClick={() => setLoadAttempt(value => value + 1)}>重新加载</Button></div>;
 
   if (loading) {
     return (
@@ -179,6 +194,7 @@ export function ProfileForm() {
   return (
     <div className="flex flex-col gap-6">
       <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
+      {draft.notice}
         <Card>
           <CardHeader>
             <CardTitle>个人资料</CardTitle>
@@ -193,14 +209,14 @@ export function ProfileForm() {
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="profession">专业</Label>
-              <Input id="profession" placeholder="如「信息安全」（选填）" {...register("profession")} />
+              <Label htmlFor="profession">职业 / 专业方向</Label>
+              <Input id="profession" placeholder="如：前端开发者 / 信息安全学生" {...register("profession")} />
               {errors.profession && (
                 <p className="text-xs text-destructive">{errors.profession.message}</p>
               )}
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="personaTag">个性标签</Label>
+              <Label htmlFor="personaTag">一句话介绍</Label>
               <Input
                 id="personaTag"
                 placeholder="如「广东轻工职业技术大学的一名学子 平时喜欢听歌 徒步」（选填）"
@@ -245,7 +261,7 @@ export function ProfileForm() {
                   支持 JPG / PNG / GIF / WebP，最大 5MB
                 </span>
               </div>
-              {avatar && (
+              {avatar && (/^\/(?!\/)/.test(avatar) || /^https:\/\/[^/\s]+\.[^/\s]+(?:\/|$)/i.test(avatar)) && (
                 <div className="relative h-32 w-32 overflow-hidden rounded-full border border-border">
                   <Image src={avatar} alt="头像预览" fill className="object-cover" />
                 </div>
@@ -258,7 +274,7 @@ export function ProfileForm() {
                 <p className="text-xs text-destructive">{errors.bio.message}</p>
               )}
               <p className="text-xs text-muted-foreground">
-                展示在「关于」页名片下方与「博主们」目录
+                展示在首页与关于页。可以写你关注的方向、正在做的事，以及希望别人如何认识你。
               </p>
             </div>
           </CardContent>
@@ -267,7 +283,7 @@ export function ProfileForm() {
         <Card>
           <CardHeader>
             <CardTitle>社交链接</CardTitle>
-            <CardDescription>展示在「关于」页面，最多 20 个</CardDescription>
+            <CardDescription>展示在首页，方便别人找到你。支持 github、email、website 等，最多 20 个。</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {links.length === 0 ? (
@@ -316,7 +332,7 @@ export function ProfileForm() {
           </p>
         )}
 
-        <div className="flex justify-end">
+        <div className="editor-actions flex justify-end">
           <Button type="submit" size="lg" loading={saving}>
             保存资料
           </Button>

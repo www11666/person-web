@@ -1,0 +1,27 @@
+.workspace:global(.hud-console) {
+  --background: 16 22 32;
+  --card: 23 32 46;
+  --muted: 30 41 57;
+  --secondary: 36 49 68;
+  --muted-foreground: 162 176 195;
+  --border: 51 65 84;
+  --input: 65 81 104;
+  --primary: 216 84% 78%;
+  --ring: 216 84% 74%;
+  --accent: 215 36% 25%;
+}
+
+@media (max-width: 639px) {
+  .workspace :global(.editor-actions) {
+    position: sticky;
+    bottom: 0;
+    z-index: 20;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    background: rgb(16 22 32 / 96%);
+    border-top: 1px solid rgb(51 65 84);
+  }
+  .workspace :global(input), .workspace :global(textarea), .workspace :global(select) {
+    font-size: 16px;
+  }
+  .workspace :global(button) { min-height: 44px; }
+}

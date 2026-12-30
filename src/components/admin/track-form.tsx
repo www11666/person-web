@@ -1,7 +1,11 @@
 "use client";
 
+import { useSaveHeaders } from "./use-save-headers";
+
+import { uploadFile } from "@/lib/upload-client";
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import { useFormDraft } from "./use-form-draft";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,6 +13,7 @@ import { Upload, Link as LinkIcon, Music } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { trackSchema } from "@/lib/validators";
 import type { TrackListItem } from "@/types";
 
@@ -16,17 +21,33 @@ type TrackFormValues = z.infer<typeof trackSchema>;
 
 export function TrackForm({ track }: { track?: TrackListItem }) {
   const router = useRouter();
+  const saveHeaders = useSaveHeaders();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sourceType, setSourceType] = useState<"upload" | "url" | "qqmusic">(
-    track?.sourceType === "upload" ? "upload" : track?.sourceType === "qqmusic" ? "qqmusic" : "url"
-  );
+
   const [uploading, setUploading] = useState(false);
+  const [failedFile, setFailedFile] = useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [qqLink, setQqLink] = useState("");
   const [resolving, setResolving] = useState(false);
   const [qqResolved, setQqResolved] = useState<string | null>(null);
 
+  const form = useForm<z.input<typeof trackSchema>, unknown, TrackFormValues>({
+    resolver: zodResolver(trackSchema),
+    defaultValues: track
+      ? {
+          title: track.title,
+          artist: track.artist,
+          note: track.note ?? "",
+          album: track.album ?? "",
+          cover: track.cover ?? "",
+          src: track.src,
+          sourceType: (track.sourceType as "upload" | "url" | "qqmusic") ?? "url",
+          duration: track.duration,
+        }
+      : { title: "", artist: "", note: "", album: "", cover: "", src: "", sourceType: "url", duration: null },
+  });
   const {
     register,
     handleSubmit,
@@ -34,44 +55,30 @@ export function TrackForm({ track }: { track?: TrackListItem }) {
     watch,
     getValues,
     formState: { errors },
-  } = useForm<TrackFormValues>({
-    resolver: zodResolver(trackSchema),
-    defaultValues: track
-      ? {
-          title: track.title,
-          artist: track.artist,
-          album: track.album ?? "",
-          cover: track.cover ?? "",
-          src: track.src,
-          sourceType: (track.sourceType as "upload" | "url" | "qqmusic") ?? "url",
-          duration: track.duration,
-        }
-      : { title: "", artist: "", album: "", cover: "", src: "", sourceType: "url", duration: null },
-  });
+  } = form;
+  const draft = useFormDraft(form, "track", track?.id);
 
   const srcValue = watch("src");
+  const sourceType = watch("sourceType") ?? "url";
+  const setSourceType = (value: "upload" | "url" | "qqmusic") => setValue("sourceType", value, { shouldDirty: true });
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setError(null);
+    e.target.value = "";
+    if (file) void uploadSelection(file);
+  }
+
+  async function uploadSelection(file: File) {
+    if (uploading) return;
+    setFailedFile(file); setUploadProgress(0); setUploading(true); setError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch("/api/admin/upload/audio", { method: "POST", body: formData });
-      const result = (await response.json()) as { success: boolean; data?: { url: string }; error?: string };
-      if (!response.ok || !result.success) {
-        setError(result.error ?? "上传失败");
-        setUploading(false);
-        return;
-      }
-      setValue("src", result.data!.url, { shouldValidate: true });
+      const result = await uploadFile("/api/admin/upload/audio", file, setUploadProgress);
+      setValue("src", result.url, { shouldValidate: true, shouldDirty: true });
       setValue("sourceType", "upload", { shouldValidate: true });
-    } catch {
-      setError("上传失败，请稍后重试");
-    }
-    setUploading(false);
+      
+      setFailedFile(null);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "上传失败，请重试"); }
+    finally { setUploading(false); }
   }
 
   /** 解析 QQ 音乐分享链接：后台接口换官方外链地址，顺带回填歌曲信息 */
@@ -113,7 +120,7 @@ export function TrackForm({ track }: { track?: TrackListItem }) {
     try {
       const response = await fetch(track ? `/api/admin/tracks/${track.id}` : "/api/admin/tracks", {
         method: track ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: saveHeaders(values),
         body: JSON.stringify({ ...values, sourceType }),
       });
       const result = (await response.json()) as { success: boolean; error?: string | null };
@@ -122,6 +129,7 @@ export function TrackForm({ track }: { track?: TrackListItem }) {
         setSaving(false);
         return;
       }
+      draft.markSaved();
       router.push("/admin/tracks");
       router.refresh();
     } catch {
@@ -132,6 +140,9 @@ export function TrackForm({ track }: { track?: TrackListItem }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex max-w-2xl flex-col gap-5">
+      {draft.notice}
+      {uploading && <p role="status" className="text-sm">上传 {uploadProgress}%</p>}
+      {failedFile && !uploading && <Button type="button" variant="outline" onClick={() => void uploadSelection(failedFile)}>重试上传 {failedFile.name}</Button>}
       <div className="flex flex-col gap-2">
         <Label htmlFor="title">歌曲名</Label>
         <Input id="title" placeholder="如：泡沫" {...register("title")} />
@@ -141,6 +152,11 @@ export function TrackForm({ track }: { track?: TrackListItem }) {
         <Label htmlFor="artist">歌手</Label>
         <Input id="artist" placeholder="如：邓紫棋" {...register("artist")} />
         {errors.artist && <p className="text-xs text-destructive">{errors.artist.message}</p>}
+      </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="note">按语（可选）</Label>
+        <Textarea id="note" rows={2} placeholder="一句放这首歌的由头，前台「曲水」页会显示在签上" {...register("note")} />
+        {errors.note && <p className="text-xs text-destructive">{errors.note.message}</p>}
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="album">专辑（可选）</Label>
@@ -245,8 +261,8 @@ export function TrackForm({ track }: { track?: TrackListItem }) {
       <input type="hidden" {...register("sourceType")} value={sourceType} />
 
       {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.push("/admin/tracks")} disabled={saving}>
+      <div className="editor-actions flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => { if (draft.canLeave()) router.push("/admin/tracks"); }} disabled={saving}>
           取消
         </Button>
         <Button type="submit" loading={saving}>{track ? "保存修改" : "添加歌曲"}</Button>

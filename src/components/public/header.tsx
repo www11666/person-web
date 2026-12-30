@@ -40,11 +40,11 @@ export async function Header({ user, hasWallpaper }: { user: SiteUser; hasWallpa
         </div>
 
         <div className="flex items-center gap-0.5">
-          {isLoggedIn && (
+          {session?.user.role === "USER" && (
             <Link href="/admin/dashboard" className="hidden md:inline-flex">
-              <Button variant="ghost" size="sm" aria-label="后台管理">
+              <Button variant="ghost" size="sm" aria-label="我的工作台">
                 <LayoutDashboard className="h-4 w-4" />
-                后台管理
+                我的工作台
               </Button>
             </Link>
           )}

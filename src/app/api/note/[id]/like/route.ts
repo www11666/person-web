@@ -9,7 +9,8 @@ const LIKE_WINDOW_MS = 60 * 1000;
 const LIKE_MAX = 6;
 
 /** 说说点赞：likes + 1 */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   try {
     const ip = extractClientIp(request.headers);
     const limit = rateLimit(`like:${params.id}:${ip}`, LIKE_MAX, LIKE_WINDOW_MS);

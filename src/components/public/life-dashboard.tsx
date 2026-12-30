@@ -51,7 +51,7 @@ export function LifeDashboard({
   }, []);
 
   return (
-    <div className="grid items-stretch gap-6 md:grid-cols-2 lg:gap-8 xl:grid-cols-[minmax(290px,330px)_minmax(0,1fr)_minmax(290px,330px)]">
+    <div className="grid items-start gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,.95fr)]">
       <MiniCalendar
         milestones={milestones}
         deadlines={deadlines}
@@ -60,18 +60,18 @@ export function LifeDashboard({
         selected={selected}
         onViewChange={handleViewChange}
         onToggleDay={handleToggleDay}
-        className="animate-fade-up stagger-3"
+        className="md:col-start-2 md:row-start-1 md:row-span-2"
       />
       <GoalsCard
         goals={goals}
         today={today}
         onFocusDate={focusDate}
-        className="animate-fade-up stagger-4"
+        className="md:col-start-1 md:row-start-1"
       />
       <MilestonesCard
         rows={upcoming}
         onFocusDate={focusDate}
-        className="animate-fade-up stagger-5 md:col-span-2 xl:col-span-1"
+        className="md:col-start-1 md:row-start-2"
       />
     </div>
   );

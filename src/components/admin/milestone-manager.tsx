@@ -1,5 +1,6 @@
 "use client";
 
+import type { z } from "zod";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -13,12 +14,7 @@ import { Label } from "@/components/ui/label";
 import { milestoneSchema } from "@/lib/validators";
 import type { MilestoneListItem } from "@/types";
 
-type MilestoneFormValues = {
-  title: string;
-  date: string;
-  yearly: boolean;
-  goalId: string;
-};
+type MilestoneFormValues = z.output<typeof milestoneSchema>;
 
 /** 重要日期行内管理：字段仅四项，添加即生效，误录删除重录 */
 export function MilestoneManager({
@@ -40,7 +36,7 @@ export function MilestoneManager({
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<MilestoneFormValues>({
+  } = useForm<z.input<typeof milestoneSchema>, unknown, MilestoneFormValues>({
     resolver: zodResolver(milestoneSchema),
     defaultValues: { title: "", date: "", yearly: true, goalId: "" },
   });

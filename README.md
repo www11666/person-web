@@ -111,7 +111,7 @@ pnpm db:generate
 # 创建并应用迁移（首次会生成 prisma/migrations）
 pnpm db:migrate -- --name init
 
-# 写入初始数据（默认管理员 admin / admin123、示例文章与分类）
+# 写入初始数据。首次建库前在 .env 配置 SITE_OWNER_PASSWORD
 pnpm db:seed
 ```
 
@@ -126,10 +126,15 @@ pnpm dev
 访问：
 
 - 前台首页：http://localhost:3000
-- 管理后台：http://localhost:3000/admin/login（默认账号 `admin / admin123`，登录后请及时在数据库中修改）
+- 登录入口：http://localhost:3000/login
+- 管理后台：http://localhost:3000/admin
+
+站点只接受 `SITE_OWNER_USERNAME` 对应的站主账号，默认是 `huangshiqi`。已有站主沿用原密码。首次初始化时通过 `SITE_OWNER_PASSWORD` 设置密码，至少 12 个字符且不超过 72 个 UTF-8 字节。公开注册已关闭。
 
 ## 🐳 Docker 部署（含 PostgreSQL）
 
+数据库、公开上传和网页壁纸的备份、恢复及旧版升级步骤见[整站备份与恢复](docs/backup.md)。已有 Docker 部署请先备份旧容器中的壁纸，再重建应用。
+  
 ### 一键启动
 
 ```bash
@@ -199,7 +204,7 @@ pnpm db:seed                # 初始化数据
 
 - [x] `pnpm install` 后可启动开发服务器
 - [x] `prisma migrate dev` + `prisma db seed` 可初始化数据库
-- [x] `admin / admin123` 可登录后台
+- [x] 站主可从统一入口登录后台
 - [x] 前台首页展示示例文章，分页正常
 - [x] 文章详情 Markdown / 代码高亮 / TOC / 上一篇下一篇正常
 - [x] 分类、标签、归档、搜索页面数据正确

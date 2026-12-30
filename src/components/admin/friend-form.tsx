@@ -1,7 +1,10 @@
 "use client";
 
+import { useSaveHeaders } from "./use-save-headers";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormDraft } from "./use-form-draft";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -16,14 +19,11 @@ type FriendFormValues = z.infer<typeof friendSchema>;
 
 export function FriendForm({ friend }: { friend?: FriendListItem }) {
   const router = useRouter();
+  const saveHeaders = useSaveHeaders();
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors },
-  } = useForm<FriendFormValues>({
+  const form = useForm<z.input<typeof friendSchema>, unknown, FriendFormValues>({
     resolver: zodResolver(friendSchema),
     defaultValues: friend
       ? {
@@ -34,6 +34,12 @@ export function FriendForm({ friend }: { friend?: FriendListItem }) {
         }
       : { name: "", url: "", avatar: "", description: "" },
   });
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = form;
+  const draft = useFormDraft(form, "friend", friend?.id);
 
   async function onSubmit(values: FriendFormValues) {
     setSaving(true);
@@ -41,7 +47,7 @@ export function FriendForm({ friend }: { friend?: FriendListItem }) {
     try {
       const response = await fetch(friend ? `/api/admin/friends/${friend.id}` : "/api/admin/friends", {
         method: friend ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: saveHeaders(values),
         body: JSON.stringify(values),
       });
       const result = (await response.json()) as { success: boolean; error?: string | null };
@@ -50,6 +56,7 @@ export function FriendForm({ friend }: { friend?: FriendListItem }) {
         setSaving(false);
         return;
       }
+      draft.markSaved();
       router.push("/admin/friends");
       router.refresh();
     } catch {
@@ -60,6 +67,7 @@ export function FriendForm({ friend }: { friend?: FriendListItem }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex max-w-2xl flex-col gap-5">
+      {draft.notice}
       <div className="flex flex-col gap-2">
         <Label htmlFor="name">站点名称</Label>
         <Input id="name" placeholder="如：Next.js 官网" {...register("name")} />
@@ -81,8 +89,8 @@ export function FriendForm({ friend }: { friend?: FriendListItem }) {
         {errors.description && <p className="text-xs text-destructive">{errors.description.message}</p>}
       </div>
       {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => router.push("/admin/friends")} disabled={saving}>
+      <div className="editor-actions flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" onClick={() => { if (draft.canLeave()) router.push("/admin/friends"); }} disabled={saving}>
           取消
         </Button>
         <Button type="submit" loading={saving}>{friend ? "保存修改" : "添加友链"}</Button>

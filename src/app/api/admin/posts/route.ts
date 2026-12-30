@@ -1,3 +1,4 @@
+import { createContentOnce } from "@/lib/create-content-once";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { postSchema } from "@/lib/validators";
@@ -99,28 +100,32 @@ export async function POST(request: NextRequest) {
     if (!category) return fail("所选分类不存在", 400);
     if (tags.length !== tagIds.length) return fail("所选标签不存在", 400);
 
-    const post = await prisma.post.create({
-      data: {
-        title: data.title,
-        slug: data.slug,
-        excerpt: data.excerpt || null,
-        content: data.content,
-        coverImage: data.coverImage || null,
-        type: data.type,
-        status: data.status,
-        categoryId: data.categoryId,
-        authorId: session.user.id,
-        publishedAt:
-          data.status === "PUBLISHED"
-            ? data.publishedAt
-              ? new Date(data.publishedAt)
-              : new Date()
-            : null,
-        tags: {
-          create: tagIds.map((tagId) => ({ tagId })),
+    const post = await createContentOnce(request, session.user.id, {
+      find: id => prisma.post.findUnique({ where: { id, deletedAt: undefined }, include: postInclude }),
+      create: id => prisma.post.create({
+        data: {
+          ...(id ? { id } : {}),
+          title: data.title,
+          slug: data.slug,
+          excerpt: data.excerpt || null,
+          content: data.content,
+          coverImage: data.coverImage || null,
+          type: data.type,
+          status: data.status,
+          categoryId: data.categoryId,
+          authorId: session.user.id,
+          publishedAt:
+            data.status === "PUBLISHED"
+              ? data.publishedAt
+                ? new Date(data.publishedAt)
+                : new Date()
+              : null,
+          tags: {
+            create: tagIds.map((tagId) => ({ tagId })),
+          },
         },
-      },
-      include: postInclude,
+        include: postInclude,
+      }),
     });
 
     return ok(post, { status: 201 });

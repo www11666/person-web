@@ -2,7 +2,8 @@ import { prisma } from "@/lib/prisma";
 import { ok, fail, requireUser, handleApiError, readJsonBody } from "@/lib/api";
 
 /** 管理员回复（创建一条已审核评论，parentId 归一化为顶层） */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
@@ -14,13 +15,10 @@ export async function POST(request: Request, { params }: { params: { id: string 
     if (content.length > 2000) return fail("回复内容过长", 400);
 
     const target = await prisma.comment.findUnique({
-      where: { id: params.id },
-      select: { id: true, parentId: true, postId: true, post: { select: { authorId: true } } },
+      where: { id: params.id, post: { authorId: session.user.id, deletedAt: null } },
+      select: { id: true, parentId: true, postId: true },
     });
     if (!target) return fail("评论不存在", 404);
-    if (session.user.role !== "ADMIN" && target.post.authorId !== session.user.id) {
-      return fail("无权操作该评论", 403);
-    }
 
     const parentId = target.parentId ?? target.id;
     const reply = await prisma.comment.create({

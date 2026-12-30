@@ -1,10 +1,12 @@
+import { setContentTrashed } from "@/lib/content-trash";
 import { prisma } from "@/lib/prisma";
 import { noteSchema } from "@/lib/validators";
 import { parseStringArray, serializeStringArray } from "@/lib/utils";
 import { ok, fail, requireUser, handleApiError, readJsonBody } from "@/lib/api";
 
 /** 更新说说 */
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
@@ -14,17 +16,13 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     const parsed = noteSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
-    // 归属校验：USER 只能改自己的说说，ADMIN 可改任意说说
     const owned = await prisma.note.findFirst({
-      where:
-        session.user.role === "ADMIN"
-          ? { id: params.id }
-          : { id: params.id, userId: session.user.id },
+      where: { id: params.id, userId: session.user.id },
     });
     if (!owned) return fail("说说不存在", 404);
 
     const note = await prisma.note.update({
-      where: { id: params.id },
+      where: { id: params.id, userId: session.user.id },
       data: {
         content: parsed.data.content,
         images: serializeStringArray(parsed.data.images),
@@ -39,19 +37,14 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 /** 删除说说 */
-export async function DELETE(_request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(_request: Request, { params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
   try {
-    const where =
-      session.user.role === "ADMIN"
-        ? { id: params.id }
-        : { id: params.id, userId: session.user.id };
-    const result = await prisma.note.deleteMany({ where });
-    if (result.count === 0) return fail("说说不存在", 404);
-    return ok({ id: params.id });
+    const updated = await setContentTrashed("note", params.id, session.user.id, true);
+    return updated ? ok({ id: params.id }) : fail("内容不存在", 404);
   } catch (error) {
-    if ((error as { code?: string }).code === "P2025") return fail("说说不存在", 404);
     return handleApiError(error);
   }
 }

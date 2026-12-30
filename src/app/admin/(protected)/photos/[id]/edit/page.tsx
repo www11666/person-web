@@ -1,21 +1,18 @@
 import { notFound } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { PhotoForm } from "@/components/admin/photo-form";
 import type { PhotoListItem } from "@/types";
 
 export const metadata = { title: "编辑照片" };
 
-export default async function EditPhotoPage({ params }: { params: { id: string } }) {
-  const session = await getServerSession(authOptions);
+export default async function EditPhotoPage({ params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
+  const session = await requireUser();
   if (!session) notFound();
 
   const photo = await prisma.photo.findFirst({
-    where:
-      session.user.role === "ADMIN"
-        ? { id: params.id }
-        : { id: params.id, userId: session.user.id },
+    where: { id: params.id, userId: session.user.id },
   });
   if (!photo) notFound();
 

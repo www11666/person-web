@@ -1,3 +1,4 @@
+import { createContentOnce } from "@/lib/create-content-once";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { wallpaperSchema } from "@/lib/validators";
@@ -29,14 +30,18 @@ export async function POST(request: NextRequest) {
     const parsed = wallpaperSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
-    const wallpaper = await prisma.wallpaper.create({
-      data: {
-        name: parsed.data.name,
-        type: parsed.data.type,
-        src: parsed.data.src,
-        poster: parsed.data.poster || null,
-        userId: session.user.id,
-      },
+    const wallpaper = await createContentOnce(request, session.user.id, {
+      find: id => prisma.wallpaper.findUnique({ where: { id } }),
+      create: id => prisma.wallpaper.create({
+        data: {
+          ...(id ? { id } : {}),
+          name: parsed.data.name,
+          type: parsed.data.type,
+          src: parsed.data.src,
+          poster: parsed.data.poster || null,
+          userId: session.user.id,
+        },
+      }),
     });
     return ok(wallpaper, { status: 201 });
   } catch (error) {

@@ -5,6 +5,7 @@
  * 会各自调用同一批查询（getSiteUser 尤其高频），cache() 按请求参数去重，
  * 一次渲染全程只打一次库。
  */
+import { siteOwnerUsername } from "@/lib/site-owner";
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { estimateReadingTime } from "@/lib/utils";
@@ -22,6 +23,7 @@ export type SiteUser = {
 
 /** 按用户名解析站点主人；用户不存在返回 null */
 export const getSiteUser = cache(async (username: string): Promise<SiteUser | null> => {
+  if (username !== siteOwnerUsername()) return null;
   return prisma.user.findUnique({
     where: { username },
     select: {
@@ -48,7 +50,7 @@ export const getSiteSetting = cache(async () => {
 /** 最近一篇已发布内容的发布时间（种子与名帖统计共用；带请求级缓存） */
 export const getLatestPublishedAt = cache(async (userId: string): Promise<Date | null> => {
   const latest = await prisma.post.findFirst({
-    where: { authorId: userId, status: "PUBLISHED", publishedAt: { not: null } },
+    where: { authorId: userId, status: "PUBLISHED", publishedAt: { lte: new Date() } },
     orderBy: { publishedAt: "desc" },
     select: { publishedAt: true },
   });
@@ -71,7 +73,7 @@ export const getSitePlateStats = cache(async (userId: string): Promise<SitePlate
   const published = {
     authorId: userId,
     status: "PUBLISHED" as const,
-    publishedAt: { not: null },
+    publishedAt: { lte: new Date() },
   };
   const [count, tagCount, agg, latestPublishedAt] = await Promise.all([
     prisma.post.count({ where: { ...published, type: { in: ["POST", "ESSAY"] } } }),

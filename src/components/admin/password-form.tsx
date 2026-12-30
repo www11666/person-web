@@ -1,5 +1,6 @@
 "use client";
 
+import { signOut } from "next-auth/react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,7 +24,7 @@ export function PasswordForm() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<PasswordFormValues>({
+  } = useForm<z.input<typeof changePasswordSchema>, unknown, PasswordFormValues>({
     resolver: zodResolver(changePasswordSchema),
     defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
   });
@@ -45,6 +46,7 @@ export function PasswordForm() {
       }
       setSuccess(true);
       reset();
+      await signOut({ callbackUrl: "/login" });
     } catch {
       setError("修改失败，请稍后重试");
     } finally {
@@ -57,7 +59,7 @@ export function PasswordForm() {
       <Card>
         <CardHeader>
           <CardTitle>修改密码</CardTitle>
-          <CardDescription>出于安全考虑，请将默认密码 admin123 修改为强密码</CardDescription>
+          <CardDescription>新密码至少 12 个字符。修改后，请在各设备重新登录。</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">

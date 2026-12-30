@@ -1,3 +1,5 @@
+import { QQ_MUSIC_OUTCHAIN_PREFIX, tuneProviderOf } from "./music";
+import { isProjectCoverSource } from "./project-cover";
 /**
  * 服务端输入校验（zod）
  */
@@ -9,11 +11,11 @@ const slugPattern = /^[a-z0-9\u4e00-\u9fa5]+(?:-[a-z0-9\u4e00-\u9fa5]+)*$/;
 const socialKeyPattern = /^[a-zA-Z][a-zA-Z0-9_-]{0,30}$/;
 const httpUrlPattern = /^https?:\/\/.+/i;
 
-/** 图形验证码字段（登录 / 注册共用） */
+/** 登录图形验证码字段 */
 const captchaFields = {
-  captchaId: z.string({ required_error: "验证码无效", invalid_type_error: "验证码无效" }).min(1, "验证码无效"),
+  captchaId: z.string({ error: "验证码无效" }).min(1, "验证码无效"),
   captchaCode: z
-    .string({ required_error: "请输入验证码", invalid_type_error: "请输入验证码" })
+    .string({ error: "请输入验证码" })
     .trim()
     .min(1, "请输入验证码")
     .max(8, "验证码过长"),
@@ -22,44 +24,15 @@ const captchaFields = {
 /** 登录表单 */
 export const loginSchema = z.object({
   username: z
-    .string({ required_error: "请输入用户名", invalid_type_error: "请输入用户名" })
+    .string({ error: "请输入用户名" })
     .min(1, "请输入用户名")
     .max(50, "用户名过长"),
   password: z
-    .string({ required_error: "请输入密码", invalid_type_error: "请输入密码" })
+    .string({ error: "请输入密码" })
     .min(1, "请输入密码")
     .max(100, "密码过长"),
   ...captchaFields,
 });
-
-/** 注册表单 */
-export const registerSchema = z
-  .object({
-    username: z
-      .string({ required_error: "请输入用户名", invalid_type_error: "请输入用户名" })
-      .trim()
-      .min(3, "用户名至少 3 位")
-      .max(50, "用户名过长")
-      .regex(/^[a-zA-Z0-9_]+$/, "用户名仅支持字母、数字与下划线"),
-    email: z
-      .string({ required_error: "请输入邮箱", invalid_type_error: "请输入邮箱" })
-      .trim()
-      .toLowerCase()
-      .max(200, "邮箱过长")
-      .email("邮箱格式不正确"),
-    password: z
-      .string({ required_error: "请输入密码", invalid_type_error: "请输入密码" })
-      .min(8, "密码至少 8 位")
-      .max(100, "密码过长"),
-    confirmPassword: z
-      .string({ required_error: "请再次输入密码", invalid_type_error: "请再次输入密码" })
-      .min(1, "请再次输入密码"),
-    ...captchaFields,
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "两次输入的密码不一致",
-    path: ["confirmPassword"],
-  });
 
 /** 文章表单 */
 export const postSchema = z.object({
@@ -128,14 +101,15 @@ export const searchQuerySchema = z.object({
 export const changePasswordSchema = z
   .object({
     currentPassword: z
-      .string({ required_error: "请输入当前密码" })
+      .string({ error: "请输入当前密码" })
       .min(1, "请输入当前密码")
       .max(100, "密码过长"),
     newPassword: z
-      .string({ required_error: "请输入新密码" })
-      .min(8, "新密码至少 8 位")
-      .max(100, "密码过长"),
-    confirmPassword: z.string({ required_error: "请再次输入新密码" }).min(1, "请再次输入新密码"),
+      .string({ error: "请输入新密码" })
+        .min(12, "新密码至少 12 位")
+        .max(100, "密码过长")
+        .refine(value => new TextEncoder().encode(value).length <= 72, "新密码最多 72 个 UTF-8 字节"),
+    confirmPassword: z.string({ error: "请再次输入新密码" }).min(1, "请再次输入新密码"),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: "两次输入的新密码不一致",
@@ -146,7 +120,10 @@ export const changePasswordSchema = z
 export const projectSchema = z.object({
   title: z.string().trim().min(1, "项目名称不能为空").max(100, "项目名称过长"),
   description: z.string().trim().min(1, "项目描述不能为空").max(2000, "项目描述过长"),
-  coverImage: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
+  details: z.string().max(100000, "案例正文最多 100000 字").optional(),
+  coverImage: z.string().trim().max(500, "封面地址过长")
+    .refine(value => value === "" || isProjectCoverSource(value), "封面地址须为以 / 开头的站内路径或 HTTPS 图片链接")
+    .optional(),
   link: z
     .string()
     .trim()
@@ -220,13 +197,14 @@ export const profileSchema = z.object({
 });
 
 /** QQ音乐官方外链播放器地址前缀 */
-export const QQ_MUSIC_EMBED_PREFIX = "https://i.y.qq.com/n2/m/outchain/player/share.html";
+export const QQ_MUSIC_EMBED_PREFIX = QQ_MUSIC_OUTCHAIN_PREFIX;
 
 /** 音乐曲目表单 */
 export const trackSchema = z
   .object({
     title: z.string().trim().min(1, "歌曲名不能为空").max(100, "歌曲名过长"),
     artist: z.string().trim().min(1, "歌手名不能为空").max(50, "歌手名过长"),
+    note: z.string().trim().max(120, "按语过长").optional().or(z.literal("")),
     album: z.string().trim().max(100, "专辑名过长").optional().or(z.literal("")),
     cover: z.string().trim().max(500, "封面地址过长").optional().or(z.literal("")),
     src: z.string().trim().min(1, "请提供音频来源").max(2000, "音频地址过长"),
@@ -234,7 +212,7 @@ export const trackSchema = z
     duration: z.number().positive().nullable().optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.sourceType === "qqmusic" && !data.src.startsWith(QQ_MUSIC_EMBED_PREFIX)) {
+    if (data.sourceType === "qqmusic" && tuneProviderOf(data.src) !== "qqmusic") {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["src"], message: "QQ音乐链接无效，请重新解析分享链接" });
     }
   });
@@ -268,7 +246,7 @@ export const goalSchema = z.object({
   title: z.string().trim().min(1, "目标不能为空").max(60, "标题过长"),
   detail: z.string().trim().max(200, "备注过长").optional().or(z.literal("")),
   progress: z.coerce
-    .number({ invalid_type_error: "进度需为数字" })
+    .number({ error: "进度需为数字" })
     .int("进度需为整数")
     .min(0, "进度最小 0")
     .max(100, "进度最大 100")

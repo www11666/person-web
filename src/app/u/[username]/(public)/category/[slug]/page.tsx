@@ -13,10 +13,11 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 9;
 
 export async function generateMetadata({
-  params,
+  params: routeParams,
 }: {
-  params: { username: string; slug: string };
+  params: Promise<{ username: string; slug: string }>;
 }): Promise<Metadata> {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) return { title: "分类不存在" };
 
@@ -31,12 +32,14 @@ export async function generateMetadata({
 }
 
 export default async function CategoryPage({
-  params,
-  searchParams,
+  params: routeParams,
+  searchParams: queryParams,
 }: {
-  params: { username: string; slug: string };
-  searchParams: { page?: string };
+  params: Promise<{ username: string; slug: string }>;
+  searchParams: Promise<{ page?: string }>;
 }) {
+  const params = await routeParams;
+  const searchParams = await queryParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
@@ -45,7 +48,7 @@ export default async function CategoryPage({
     include: {
       _count: {
         select: {
-          posts: { where: { type: "POST", status: "PUBLISHED", publishedAt: { not: null } } },
+          posts: { where: { deletedAt: null, type: "POST", status: "PUBLISHED", publishedAt: { lte: new Date() } } },
         },
       },
     },
@@ -63,7 +66,7 @@ export default async function CategoryPage({
     where: {
       type: "POST",
       status: "PUBLISHED",
-      publishedAt: { not: null },
+      publishedAt: { lte: new Date() },
       categoryId: category.id,
       authorId: user.id,
     },

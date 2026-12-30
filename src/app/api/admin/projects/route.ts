@@ -1,3 +1,4 @@
+import { createContentOnce } from "@/lib/create-content-once";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { projectSchema } from "@/lib/validators";
@@ -37,20 +38,25 @@ export async function POST(request: NextRequest) {
     const parsed = projectSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
-    const max = await prisma.project.aggregate({ _max: { sortOrder: true } });
+    const max = await prisma.project.aggregate({ where: { userId: session.user.id, deletedAt: undefined }, _max: { sortOrder: true } });
     const sortOrder = (max._max.sortOrder ?? -1) + 1;
 
-    const project = await prisma.project.create({
-      data: {
-        title: parsed.data.title,
-        description: parsed.data.description,
-        coverImage: parsed.data.coverImage || null,
-        link: parsed.data.link || null,
-        repo: parsed.data.repo || null,
-        tags: serializeStringArray(parsed.data.tags),
-        sortOrder,
-        userId: session.user.id,
-      },
+    const project = await createContentOnce(request, session.user.id, {
+      find: id => prisma.project.findUnique({ where: { id, deletedAt: undefined } }),
+      create: id => prisma.project.create({
+        data: {
+          ...(id ? { id } : {}),
+          title: parsed.data.title,
+          description: parsed.data.description,
+          details: parsed.data.details,
+          coverImage: parsed.data.coverImage || null,
+          link: parsed.data.link || null,
+          repo: parsed.data.repo || null,
+          tags: serializeStringArray(parsed.data.tags),
+          sortOrder,
+          userId: session.user.id,
+        },
+      }),
     });
     return ok({ ...project, tags: parseStringArray(project.tags) }, { status: 201 });
   } catch (error) {

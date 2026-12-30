@@ -1,3 +1,4 @@
+import { siteOwnerUsername } from "@/lib/site-owner";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ok, fail } from "@/lib/api";
@@ -14,7 +15,8 @@ export async function GET(request: NextRequest) {
     const where = {
       type: "POST" as const,
       status: "PUBLISHED" as const,
-      publishedAt: { not: null },
+      publishedAt: { lte: new Date() },
+      author: { username: siteOwnerUsername() },
     };
     const total = await prisma.post.count({ where });
     const totalPages = Math.max(1, Math.ceil(total / pageSize));

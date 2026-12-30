@@ -26,7 +26,7 @@ export default async function AdminProjectsPage() {
   if (!session) redirect("/login");
 
   const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+    { userId: session.user.id };
 
   const projects = await prisma.project.findMany({
     where: { ...userScope },

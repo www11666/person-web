@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -12,35 +12,42 @@ export function PostFilterBar({ basePath = "/admin/posts" }: { basePath?: string
   const searchParams = useSearchParams();
   const [keyword, setKeyword] = useState(searchParams.get("search") ?? "");
   const [status, setStatus] = useState(searchParams.get("status") ?? "");
+  const [pending, startTransition] = useTransition();
+  const canClear = Boolean(keyword || status || searchParams.has("search") || searchParams.has("status"));
 
   useEffect(() => {
     setKeyword(searchParams.get("search") ?? "");
     setStatus(searchParams.get("status") ?? "");
   }, [searchParams]);
 
-  function applyFilters() {
+  function applyFilters(nextKeyword: string, nextStatus: string) {
     const params = new URLSearchParams();
-    if (keyword.trim()) params.set("search", keyword.trim());
-    if (status) params.set("status", status);
-    params.set("page", "1");
+    if (nextKeyword.trim()) params.set("search", nextKeyword.trim());
+    if (nextStatus) params.set("status", nextStatus);
     const query = params.toString();
-    router.push(query ? `${basePath}?${query}` : basePath);
+    startTransition(() => router.push(query ? `${basePath}?${query}` : basePath));
   }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    applyFilters();
+    applyFilters(keyword, status);
   }
 
   return (
     <form
       onSubmit={handleSearch}
-      className="flex flex-col gap-3 sm:flex-row sm:items-center"
+      role="search"
+      aria-label="筛选内容"
+      aria-busy={pending}
+      className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3"
     >
-      <div className="relative flex-1">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <div className="relative min-w-0 basis-full sm:flex-1">
+        <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={keyword}
+          type="search"
+          aria-label="搜索标题或正文"
+          disabled={pending}
           onChange={(event) => setKeyword(event.target.value)}
           placeholder="搜索标题或正文..."
           className="pl-9"
@@ -48,14 +55,12 @@ export function PostFilterBar({ basePath = "/admin/posts" }: { basePath?: string
       </div>
       <div className="w-full sm:w-40">
         <Select
+          aria-label="发布状态"
+          disabled={pending}
           value={status}
           onChange={(event) => {
             setStatus(event.target.value);
-            const params = new URLSearchParams(searchParams.toString());
-            if (event.target.value) params.set("status", event.target.value);
-            else params.delete("status");
-            params.set("page", "1");
-            router.push(`${basePath}?${params.toString()}`);
+            applyFilters(keyword, event.target.value);
           }}
         >
           <option value="">全部状态</option>
@@ -63,9 +68,18 @@ export function PostFilterBar({ basePath = "/admin/posts" }: { basePath?: string
           <option value="DRAFT">草稿</option>
         </Select>
       </div>
-      <Button type="submit" variant="secondary">
+      <Button type="submit" variant="secondary" loading={pending}>
         搜索
       </Button>
+      {canClear && (
+        <Button type="button" variant="ghost" disabled={pending} onClick={() => {
+          setKeyword("");
+          setStatus("");
+          applyFilters("", "");
+        }}>
+          清除筛选
+        </Button>
+      )}
     </form>
   );
 }

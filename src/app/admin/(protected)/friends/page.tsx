@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Link2, Plus } from "lucide-react";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
@@ -22,11 +21,10 @@ import {
 export const metadata = { title: "友链管理" };
 
 export default async function AdminFriendsPage() {
-  const session = await getServerSession(authOptions);
+  const session = await requireUser();
   if (!session) redirect("/login");
 
-  const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+  const userScope = { userId: session.user.id };
 
   const friends = await prisma.friend.findMany({
     where: { ...userScope },

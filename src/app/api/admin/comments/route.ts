@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ok, fail, requireUser, handleApiError } from "@/lib/api";
@@ -25,12 +26,11 @@ export async function GET(request: NextRequest) {
     const pageSize = 20;
     const status = searchParams.get("status") ?? "all";
 
-    const where: Record<string, unknown> = {};
+    const where: Prisma.CommentWhereInput = {
+      post: { authorId: session.user.id, deletedAt: null },
+    };
     if (status === "approved") where.isApproved = true;
     else if (status === "unapproved") where.isApproved = false;
-    if (session.user.role !== "ADMIN") {
-      where.post = { authorId: session.user.id };
-    }
 
     const [comments, total] = await Promise.all([
       prisma.comment.findMany({

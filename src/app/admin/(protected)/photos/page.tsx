@@ -1,7 +1,7 @@
+import { BatchMediaUpload } from "@/components/admin/batch-media-upload";
 import Link from "next/link";
 import { CalendarRange, Camera, ImagePlus, ImageIcon, Plus } from "lucide-react";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
@@ -22,11 +22,10 @@ import {
 export const metadata = { title: "照片管理" };
 
 export default async function AdminPhotosPage() {
-  const session = await getServerSession(authOptions);
+  const session = await requireUser();
   if (!session) redirect("/login");
 
-  const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+  const userScope = { userId: session.user.id };
 
   const photos = await prisma.photo.findMany({
     where: { ...userScope },
@@ -72,6 +71,7 @@ export default async function AdminPhotosPage() {
           </Link>
         }
       />
+      <BatchMediaUpload kind="photos" />
 
       {/* —— 阵列读数 —— */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

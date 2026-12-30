@@ -1,21 +1,18 @@
 import { notFound } from "next/navigation";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { TrackForm } from "@/components/admin/track-form";
 import type { TrackListItem } from "@/types";
 
 export const metadata = { title: "编辑歌曲" };
 
-export default async function EditTrackPage({ params }: { params: { id: string } }) {
-  const session = await getServerSession(authOptions);
+export default async function EditTrackPage({ params: routeParams }: { params: Promise<{ id: string }> }) {
+  const params = await routeParams;
+  const session = await requireUser();
   if (!session) notFound();
 
   const track = await prisma.track.findFirst({
-    where:
-      session.user.role === "ADMIN"
-        ? { id: params.id }
-        : { id: params.id, userId: session.user.id },
+    where: { id: params.id, userId: session.user.id },
   });
   if (!track) notFound();
 
@@ -23,6 +20,7 @@ export default async function EditTrackPage({ params }: { params: { id: string }
     id: track.id,
     title: track.title,
     artist: track.artist,
+    note: track.note,
     album: track.album,
     cover: track.cover,
     src: track.src,

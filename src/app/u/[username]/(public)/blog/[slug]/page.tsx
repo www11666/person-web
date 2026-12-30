@@ -18,19 +18,20 @@ import { Badge } from "@/components/ui/badge";
 export const dynamic = "force-dynamic";
 
 export interface BlogPostPageProps {
-  params: { username: string; slug: string };
+  params: Promise<{ username: string; slug: string }>;
 }
 
 export async function generateMetadata({
-  params,
+  params: routeParams,
 }: BlogPostPageProps): Promise<Metadata> {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) {
     return { title: "文章不存在" };
   }
 
   const post = await prisma.post.findFirst({
-    where: { slug: params.slug, authorId: user.id },
+    where: { status: "PUBLISHED", publishedAt: { lte: new Date() }, slug: params.slug, type: "POST", authorId: user.id },
     select: {
       title: true,
       slug: true,
@@ -43,7 +44,7 @@ export async function generateMetadata({
     },
   });
 
-  if (!post || post.status !== "PUBLISHED") {
+  if (!post) {
     return { title: "文章不存在" };
   }
 
@@ -70,13 +71,14 @@ export async function generateMetadata({
   };
 }
 
-export default async function BlogPostPage({ params }: BlogPostPageProps) {
+export default async function BlogPostPage({ params: routeParams }: BlogPostPageProps) {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
   const [post, setting] = await Promise.all([
     prisma.post.findFirst({
-      where: { slug: params.slug, authorId: user.id },
+      where: { status: "PUBLISHED", publishedAt: { lte: new Date() }, slug: params.slug, type: "POST", authorId: user.id },
       include: {
         category: true,
         author: { select: { name: true, avatar: true } },
@@ -86,7 +88,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     getSiteSetting(),
   ]);
 
-  if (!post || post.status !== "PUBLISHED") {
+  if (!post) {
     notFound();
   }
 
@@ -103,14 +105,14 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const [prev, next] = await Promise.all([
     publishedAt
       ? prisma.post.findFirst({
-          where: { status: "PUBLISHED", publishedAt: { lt: publishedAt }, authorId: user.id },
+          where: { type: "POST", status: "PUBLISHED", publishedAt: { lt: publishedAt }, authorId: user.id },
           orderBy: { publishedAt: "desc" },
           select: { slug: true, title: true },
         })
       : Promise.resolve(null),
     publishedAt
       ? prisma.post.findFirst({
-          where: { status: "PUBLISHED", publishedAt: { gt: publishedAt }, authorId: user.id },
+          where: { type: "POST", status: "PUBLISHED", publishedAt: { gt: publishedAt, lte: new Date() }, authorId: user.id },
           orderBy: { publishedAt: "asc" },
           select: { slug: true, title: true },
         })
@@ -149,7 +151,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
           返回首页
         </Link>
 
-        <header className="mb-10 flex flex-col gap-4 animate-fade-up">
+        <header key={post.id} className="article-heading-enter mb-10 flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[13px] text-muted-foreground">
             <Badge variant="secondary" className="px-2 py-0.5 text-[11px]">
               {post.category.name}

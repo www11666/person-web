@@ -12,7 +12,9 @@ const TTL_MS = 5 * 60 * 1000;
 /** 存量上限：超限时先清过期，仍满则丢弃最旧签发 */
 const STORE_MAX = 5000;
 
-const store = new Map<string, { code: string; expires: number }>();
+type CaptchaStore = Map<string, { code: string; expires: number }>;
+const processState = globalThis as typeof globalThis & { siteCaptchaStore?: CaptchaStore };
+const store = processState.siteCaptchaStore ??= new Map();
 
 function sweep() {
   const now = Date.now();

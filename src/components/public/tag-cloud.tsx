@@ -1,5 +1,6 @@
+import Link from "next/link";
+import { Hash } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
-import { TagIndex, type TagIndexItem } from "@/components/public/tag-index";
 
 export interface TagCloudItem {
   slug: string;
@@ -7,39 +8,15 @@ export interface TagCloudItem {
   count: number;
 }
 
-/** 标签目录：标尺行 + 目次。行级交互（聚光/计数/流光）隔离在 TagIndex 客户端组件。 */
-export function TagCloud({
-  tags,
-  basePath = "/tag",
-}: {
-  tags: TagCloudItem[];
-  basePath?: string;
-}) {
-  if (tags.length === 0) {
-    return <EmptyState title="暂无标签" description="在后台给文章加上标签后，会收录在此" />;
-  }
-
-  /* 篇数降序，同数按名称 */
-  const sorted: TagIndexItem[] = [...tags].sort(
-    (a, b) => b.count - a.count || a.name.localeCompare(b.name)
-  );
-
-  return (
-    <div>
-      {/* 目录标尺：枚数起题，检线横出（归档年卷同款） */}
-      <div className="flex items-baseline gap-4 sm:gap-6">
-        <span
-          className="arch-rise shrink-0 font-display text-xl font-semibold tracking-tight sm:text-2xl"
-          style={{ "--rise-i": 0 } as React.CSSProperties}
-        >
-          共 {sorted.length} 枚
-        </span>
-        <span aria-hidden="true" className="arch-rule h-px flex-1 origin-left bg-border" />
-      </div>
-
-      <div className="mt-2 sm:mt-3">
-        <TagIndex tags={sorted} basePath={basePath} />
-      </div>
-    </div>
-  );
+export function TagCloud({ tags, basePath = "/tag" }: { tags: TagCloudItem[]; basePath?: string }) {
+  if (!tags.length) return <EmptyState title="暂无已发布内容的标签" />;
+  const sorted = [...tags].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return <nav aria-label="标签目录" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {sorted.map(tag => <Link key={tag.slug} href={basePath + "/" + tag.slug}
+      className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card/95 px-4 py-4 hover:border-primary/50">
+      <Hash size={17} aria-hidden className="shrink-0 text-primary" />
+      <span className="min-w-0 flex-1 break-words font-medium">{tag.name}</span>
+      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{tag.count} 篇</span>
+    </Link>)}
+  </nav>;
 }

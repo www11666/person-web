@@ -12,8 +12,9 @@ import {
 /** 更新标签 */
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
@@ -26,17 +27,8 @@ export async function PUT(
       return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
     }
 
-    // 归属校验：USER 只能改自己的标签，ADMIN 可改任意标签
-    const owned = await prisma.tag.findFirst({
-      where:
-        session.user.role === "ADMIN"
-          ? { id: params.id }
-          : { id: params.id, userId: session.user.id },
-    });
-    if (!owned) return fail("标签不存在", 404);
-
     const tag = await prisma.tag.update({
-      where: { id: params.id },
+      where: { id: params.id, userId: session.user.id },
       data: { name: parsed.data.name, slug: parsed.data.slug },
     });
     return ok(tag);
@@ -59,19 +51,25 @@ export async function PUT(
 /** 删除标签（关联记录级联删除） */
 export async function DELETE(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params: routeParams }: { params: Promise<{ id: string }> }
 ) {
+  const params = await routeParams;
   const session = await requireUser();
   if (!session) return fail("未登录", 401);
 
   try {
-    const where =
-      session.user.role === "ADMIN"
-        ? { id: params.id }
-        : { id: params.id, userId: session.user.id };
-    const result = await prisma.tag.deleteMany({ where });
-    if (result.count === 0) return fail("标签不存在", 404);
-    return ok({ id: params.id });
+    const where = { id: params.id, userId: session.user.id };
+    const result = await prisma.tag.deleteMany({
+      where: {
+        ...where,
+        posts: { none: { post: { OR: [{ authorId: { not: session.user.id } }, { deletedAt: { not: null } }] } } },
+      },
+    });
+    if (result.count > 0) return ok({ id: params.id });
+    const exists = await prisma.tag.findUnique({ where, select: { id: true } });
+    return exists
+      ? fail("该标签仍有关联的历史文章或回收站文章", 409)
+      : fail("标签不存在", 404);
   } catch (error) {
     if (
       typeof error === "object" &&

@@ -9,16 +9,19 @@ import { cn } from "@/lib/utils";
 export function MarkdownRenderer({
   content,
   className,
+  headingIdPrefix,
 }: {
   content: string;
   className?: string;
+  headingIdPrefix?: string;
 }) {
   return (
     <div className={cn("prose-custom", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        remarkRehypeOptions={headingIdPrefix ? { clobberPrefix: headingIdPrefix } : undefined}
         rehypePlugins={[
-          rehypeSlug,
+          [rehypeSlug, { prefix: headingIdPrefix ?? "" }],
           [rehypeHighlight, { detect: false }],
           [rehypeSanitize, sanitizeSchema],
         ]}

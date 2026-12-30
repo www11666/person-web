@@ -6,6 +6,9 @@ node_modules
 .env.*
 .pnpm-store
 public/uploads/*
+storage/uploads
+storage/backups
+storage/maintenance
 *.md
 *.db
 *.db-journal

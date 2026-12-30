@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useFormDraft } from "./use-form-draft";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -27,18 +28,13 @@ const SOCIAL_FIELDS: Array<{ key: keyof SettingsFormValues["socialLinks"]; label
 export function SettingsForm() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    setValue,
-    formState: { errors },
-  } = useForm<SettingsFormValues>({
+  const form = useForm<z.input<typeof settingsSchema>, unknown, SettingsFormValues>({
     resolver: zodResolver(settingsSchema),
     defaultValues: {
       siteTitle: "",
@@ -57,13 +53,24 @@ export function SettingsForm() {
       commentEnabled: true,
     },
   });
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = form;
+  const draft = useFormDraft(form, "settings", undefined, !loading && !loadError);
 
   const commentEnabled = watch("commentEnabled");
 
   useEffect(() => {
+    setLoading(true); setLoadError(null);
     fetch("/api/admin/settings")
       .then((response) => response.json())
       .then((result: { success: boolean; data?: SettingsFormValues }) => {
+        if (!result.success || !result.data) throw new Error("加载失败");
         if (result.success && result.data) {
           reset({
             siteTitle: result.data.siteTitle,
@@ -84,10 +91,10 @@ export function SettingsForm() {
         }
       })
       .catch(() => {
-        setError("加载站点设置失败");
+        setLoadError("加载站点设置失败");
       })
       .finally(() => setLoading(false));
-  }, [reset]);
+  }, [reset, loadAttempt]);
 
   async function onSubmit(values: SettingsFormValues) {
     setSaving(true);
@@ -107,6 +114,7 @@ export function SettingsForm() {
         setError(result.error ?? "保存失败");
         return;
       }
+      draft.markSaved();
       setSuccess(true);
       router.refresh();
     } catch {
@@ -115,6 +123,8 @@ export function SettingsForm() {
       setSaving(false);
     }
   }
+
+  if (loadError) return <div role="alert" className="grid gap-3"><p>{loadError}</p><Button type="button" onClick={() => setLoadAttempt(value => value + 1)}>重新加载</Button></div>;
 
   if (loading) {
     return (
@@ -129,6 +139,7 @@ export function SettingsForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
+      {draft.notice}
       <Card>
         <CardHeader>
           <CardTitle>站点信息</CardTitle>
@@ -263,7 +274,7 @@ export function SettingsForm() {
         </p>
       )}
 
-      <div className="flex justify-end">
+      <div className="editor-actions flex justify-end">
         <Button type="submit" size="lg" loading={saving}>
           保存设置
         </Button>

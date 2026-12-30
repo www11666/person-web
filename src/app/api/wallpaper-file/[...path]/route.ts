@@ -42,8 +42,9 @@ function isSafeSegment(segment: string): boolean {
 
 export async function GET(
   _request: Request,
-  { params }: { params: { path: string[] } }
+  { params: routeParams }: { params: Promise<{ path: string[] }> }
 ) {
+  const params = await routeParams;
   const segments = params.path ?? [];
 
   // 形状固定：{userId}/wallpapers/{folderId}/{...file}

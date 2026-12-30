@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { ok, fail, requireUser } from "@/lib/api";
+import { ok, fail, requireUser, readUploadForm } from "@/lib/api";
 
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 // 预留 form-data 边界等开销的宽松上限，用于 Content-Length 预检
@@ -57,9 +57,11 @@ export async function POST(request: Request) {
       return fail("图片大小不能超过 5MB", 413);
     }
 
-    const formData = await request.formData();
+    const upload = await readUploadForm(request, MAX_BODY_SIZE);
+    if (!upload.ok) return upload.response;
+    const formData = upload.data;
     const file = formData.get("file");
-    if (!(file instanceof File)) {
+    if (!file || typeof file === "string") {
       return fail("请选择要上传的图片文件", 400);
     }
 

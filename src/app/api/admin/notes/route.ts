@@ -1,3 +1,4 @@
+import { createContentOnce } from "@/lib/create-content-once";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { noteSchema } from "@/lib/validators";
@@ -37,13 +38,18 @@ export async function POST(request: NextRequest) {
     const parsed = noteSchema.safeParse(bodyResult.data);
     if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "参数错误", 400);
 
-    const note = await prisma.note.create({
-      data: {
-        content: parsed.data.content,
-        images: serializeStringArray(parsed.data.images),
-        mood: parsed.data.mood || null,
-        userId: session.user.id,
-      },
+    const note = await createContentOnce(request, session.user.id, {
+      // A prior create may already have been moved to the trash.
+      find: id => prisma.note.findUnique({ where: { id, deletedAt: undefined } }),
+      create: id => prisma.note.create({
+        data: {
+          ...(id ? { id } : {}),
+          content: parsed.data.content,
+          images: serializeStringArray(parsed.data.images),
+          mood: parsed.data.mood || null,
+          userId: session.user.id,
+        },
+      }),
     });
     return ok({ ...note, images: parseStringArray(note.images) }, { status: 201 });
   } catch (error) {

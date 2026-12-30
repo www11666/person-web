@@ -20,7 +20,7 @@ export async function GET() {
     const tags = await prisma.tag.findMany({
       where: ownerWhere(session),
       orderBy: { createdAt: "asc" },
-      include: { _count: { select: { posts: true } } },
+      include: { _count: { select: { posts: { where: { post: { authorId: session.user.id, deletedAt: null } } } } } },
     });
     return ok(tags);
   } catch (error) {

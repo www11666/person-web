@@ -2,7 +2,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import AdmZip from "adm-zip";
-import { ok, fail, requireUser } from "@/lib/api";
+import { ok, fail, requireUser, readUploadForm } from "@/lib/api";
 import { resolveRootPrefix, safeEntryPath } from "@/lib/wallpaper-zip";
 
 const MAX_ZIP_SIZE = 100 * 1024 * 1024; // 压缩包上限
@@ -20,9 +20,11 @@ export async function POST(request: Request) {
       return fail("压缩包不能超过 100MB", 413);
     }
 
-    const formData = await request.formData();
+    const upload = await readUploadForm(request, MAX_ZIP_SIZE + 1024 * 1024);
+    if (!upload.ok) return upload.response;
+    const formData = upload.data;
     const file = formData.get("file");
-    if (!(file instanceof File)) return fail("请选择要上传的 zip 压缩包", 400);
+    if (!file || typeof file === "string") return fail("请选择要上传的 zip 压缩包", 400);
     if (file.size > MAX_ZIP_SIZE) return fail("压缩包不能超过 100MB", 400);
 
     const bytes = Buffer.from(await file.arrayBuffer());
@@ -35,6 +37,7 @@ export async function POST(request: Request) {
 
     const zip = new AdmZip(bytes);
     const entries = zip.getEntries();
+    if (entries.length > 5000) return fail("单个壁纸包最多包含 5000 个文件和目录", 413);
 
     // zip-slip：任一条目路径非法即整体拒绝
     for (const entry of entries) {
@@ -55,6 +58,13 @@ export async function POST(request: Request) {
       entries.map((e) => ({ entryName: e.entryName, isDirectory: e.isDirectory }))
     );
     if (prefix === null) {
+      const files = entries.filter(entry => !entry.isDirectory);
+      if (files.some(entry => /(?:^|[/\\])scene\.pkg$/i.test(entry.entryName))) {
+        return fail("这是 Wallpaper Engine 场景项目。请改用该项目的静态图片或视频版本。", 400);
+      }
+      if (files.some(entry => /\.exe$/i.test(entry.entryName))) {
+        return fail("浏览器不能运行应用程序壁纸。请上传图片、视频或网页壁纸。", 400);
+      }
       return fail(
         "压缩包中找不到 index.html：请在壁纸文件夹内全选文件（不含外层文件夹）压缩，确保 index.html 位于压缩包根部",
         400

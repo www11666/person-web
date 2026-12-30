@@ -4,7 +4,9 @@ import { ArrowRight, Github, Mail, Twitter, Globe, AtSign } from "lucide-react";
 import type { SiteUser, SitePlateStats } from "@/lib/site";
 import { parseSocialLinks, cn } from "@/lib/utils";
 import { PlateSearch } from "@/components/public/plate-search";
+import { NoteShortcut } from "@/components/public/note-shortcut";
 import { HeroTilt } from "@/components/public/hero-tilt";
+import { ParticleOrbits } from "@/components/public/particle-orbits";
 import { ParticleText } from "@/components/public/particle-text";
 import { MaskedHeading } from "@/components/public/masked-heading";
 import { ProfileCard } from "@/components/public/profile-card";
@@ -43,12 +45,14 @@ export function IdentityPlate({
   stats,
   variant = "hero",
   basePath,
+  showNoteShortcut = false,
   fillSrc,
 }: {
   user: SiteUser;
   stats: SitePlateStats;
   variant?: "hero" | "compact";
   basePath: string;
+  showNoteShortcut?: boolean;
   /** 名字蒙版填充的图片（通常取相册第一张）；缺省用种子色流光渐变 */
   fillSrc?: string | null;
 }) {
@@ -88,12 +92,12 @@ export function IdentityPlate({
 
         {/* 毛玻璃名片（指针 3D 倾斜）—— 玻璃底属纸墨体系：亮=暖纸、暗=深墨 */}
         <HeroTilt>
-          <div className="relative overflow-hidden rounded-3xl border border-border/70 bg-card/70 p-6 shadow-[0_24px_60px_-30px_rgba(27,26,23,0.32)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-card/60 dark:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)] sm:p-9">
-            {/* 流光扫过 */}
-            <span aria-hidden="true" className="glass-sheen" />
+          <div className="identity-plate-surface relative overflow-hidden rounded-3xl border border-border/70 bg-card/70 p-6 shadow-[0_24px_60px_-30px_rgba(27,26,23,0.32)] backdrop-blur-2xl dark:border-white/[0.08] dark:bg-card/60 dark:shadow-[0_24px_60px_-30px_rgba(0,0,0,0.55)] sm:p-9">
+            
 
             {/* 头像 + 姓名 + 落款 */}
-            <div className="relative flex flex-wrap items-center gap-x-6 gap-y-4">
+            <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-5">
+              <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-3">
               {/* 旋转渐变环头像；无头像时以宋体首字代之 */}
               <div className="relative h-20 w-20 shrink-0 sm:h-24 sm:w-24">
                 <span aria-hidden="true" className="ring-spin absolute inset-0 rounded-full" />
@@ -117,17 +121,32 @@ export function IdentityPlate({
                 </div>
               </div>
 
-              <div className="min-w-0">
-                <h1 className="font-display text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+              <div className="col-span-2 row-start-2 flex min-w-0 max-w-full flex-col items-start">
+                <h1 className="max-w-full break-words font-display text-[clamp(2rem,5vw,3.25rem)] font-semibold leading-[1.12] tracking-tight">
                   <MaskedHeading text={user.name} fillSrc={fillSrc} />
                 </h1>
+                {user.profession && (
+                  <p className="mt-2 inline-flex max-w-full items-center gap-2 text-sm font-medium text-foreground">
+                    <span aria-hidden="true" className="h-px w-5 shrink-0 bg-primary" />
+                    <span className="break-words">{user.profession}</span>
+                  </p>
+                )}
                 {user.personaTag && (
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+                  <p className="mt-4 max-w-full break-words text-sm leading-6 text-muted-foreground">
                     {user.personaTag}
                   </p>
                 )}
               </div>
             </div>
+
+              <ParticleOrbits />
+            </div>
+
+            {user.bio && (
+              <p className="relative mt-6 max-w-2xl whitespace-pre-line text-base leading-8 text-muted-foreground sm:text-lg">
+                {user.bio}
+              </p>
+            )}
 
             {/* 数据彩字 + 社交圆钮 */}
             <div className="relative mt-9 flex flex-wrap items-end justify-between gap-x-10 gap-y-7">
@@ -178,12 +197,16 @@ export function IdentityPlate({
 
             {/* CTA + 搜索 */}
             <div className="relative mt-9 flex flex-wrap items-center gap-x-7 gap-y-4 border-t border-border/70 pt-6 dark:border-white/10">
+              {showNoteShortcut && <NoteShortcut username={user.username} />}
               <Link
-                href={latestHref}
+                href={`${basePath}/project`}
                 className="group inline-flex items-center gap-2 pb-0.5 font-display text-lg font-semibold text-foreground underline-cta"
               >
-                阅读最新
+                看我的作品
                 <ArrowRight className="h-[18px] w-[18px] transition-transform duration-300 group-hover:translate-x-1" />
+              </Link>
+              <Link href={latestHref} className="article-press inline-block text-sm text-muted-foreground underline-accent">
+                阅读我的文章
               </Link>
               <Link
                 href={`${basePath}/about`}

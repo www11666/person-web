@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Plus, Wallpaper as WallpaperIcon } from "lucide-react";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireUser } from "@/lib/api";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatDate } from "@/lib/utils";
@@ -17,9 +16,10 @@ export const metadata = { title: "壁纸背景" };
 
 /** 分组展示顺序：视频 / GIF / 网页，各管各的；空组不显示 */
 const GROUPS: { type: string; title: string; hint: string; addKind?: string }[] = [
+  { type: "image", title: "图片壁纸", hint: "JPG / PNG / WebP · 全屏展示", addKind: "image" },
   { type: "video", title: "视频壁纸", hint: "MP4 / WebM · 全屏铺满，可配封面静帧", addKind: "video" },
   { type: "gif", title: "GIF 壁纸", hint: "小尺寸动图 · 前台按原始比例以画片居中展示", addKind: "video" },
-  { type: "web", title: "网页壁纸", hint: "Wallpaper Engine zip · 沙箱 iframe 运行", addKind: "web" },
+  { type: "web", title: "网页壁纸", hint: "含 index.html 的网页 ZIP · 沙箱预览", addKind: "web" },
 ];
 
 /** 卡片预览：视频/GIF 直接静音循环播放；网页壁纸用沙箱 iframe */
@@ -29,12 +29,13 @@ function WallpaperPreview({ type, src, name }: { type: string; src: string; name
       <iframe
         src={src}
         title={`${name} 预览`}
+        loading="lazy"
         sandbox="allow-scripts"
         className="h-full w-full border-0"
       />
     );
   }
-  if (type === "gif") {
+  if (type === "gif" || type === "image") {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img src={src} alt={`${name} 预览`} className="h-full w-full object-cover" />
@@ -85,11 +86,10 @@ function WallpaperCard({ wallpaper, index }: { wallpaper: Wallpaper; index: numb
 }
 
 export default async function AdminWallpapersPage() {
-  const session = await getServerSession(authOptions);
+  const session = await requireUser();
   if (!session) redirect("/login");
 
-  const userScope =
-    session.user.role === "ADMIN" ? {} : { userId: session.user.id };
+  const userScope = { userId: session.user.id };
 
   const wallpapers = await prisma.wallpaper.findMany({
     where: userScope,
@@ -120,7 +120,7 @@ export default async function AdminWallpapersPage() {
             <WallpaperIcon className="h-6 w-6 text-muted-foreground/30" aria-hidden="true" />
             <p className="text-sm text-muted-foreground">还没有壁纸，背景墙从这里开始</p>
             <p className="text-xs text-muted-foreground/70">
-              支持视频壁纸（MP4 / WebM）、GIF 壁纸与网页壁纸（zip）
+              支持 JPG、PNG、WebP、GIF、MP4、WebM 和网页 ZIP
             </p>
             <Link
               href="/admin/wallpapers/new"

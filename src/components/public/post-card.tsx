@@ -84,7 +84,7 @@ export function PostCard({
               <Link
                 key={tag.slug}
                 href={`${tagBase}/tag/${tag.slug}`}
-                className="font-mono text-xs text-muted-foreground/80 underline-offset-2 transition-colors hover:text-primary hover:underline"
+                className="relative z-10 inline-flex items-center py-1 font-mono text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-primary hover:underline"
               >
                 #{tag.name}
               </Link>

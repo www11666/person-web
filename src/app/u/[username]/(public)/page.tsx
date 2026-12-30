@@ -1,22 +1,26 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ProjectLedger } from "@/components/public/project-ledger";
+import { parseStringArray } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { getSiteUser, getSitePlateStats, toPostListItems } from "@/lib/site";
 import { IdentityPlate } from "@/components/public/identity-plate";
-import { PostCarousel } from "@/components/public/post-carousel";
-import { DepthCarousel } from "@/components/public/depth-carousel";
+import { RecentArticles } from "@/components/public/recent-articles";
+import { PhotoGallery } from "@/components/public/photo-gallery";
 import { EmptyState } from "@/components/ui/empty-state";
+import { requireUser } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
 /** 首页只展示最新一叠，翻页职责交给归档页 */
-const DECK_SIZE = 8;
+const RECENT_POST_LIMIT = 8;
 
 export default async function SiteHomePage({
-  params,
+  params: routeParams,
 }: {
-  params: { username: string };
+  params: Promise<{ username: string }>;
 }) {
+  const params = await routeParams;
   const user = await getSiteUser(params.username);
   if (!user) notFound();
 
@@ -24,13 +28,13 @@ export default async function SiteHomePage({
   const baseWhere = {
     authorId: user.id,
     status: "PUBLISHED" as const,
-    publishedAt: { not: null },
+    publishedAt: { lte: new Date() },
   };
-  const [postRows, stats, photos] = await Promise.all([
+  const [postRows, stats, photos, projects, session] = await Promise.all([
     prisma.post.findMany({
       where: { type: "POST", ...baseWhere },
       orderBy: { publishedAt: "desc" },
-      take: DECK_SIZE,
+      take: RECENT_POST_LIMIT,
       select: {
         id: true, title: true, slug: true, excerpt: true, coverImage: true,
         views: true, publishedAt: true, content: true,
@@ -44,57 +48,50 @@ export default async function SiteHomePage({
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
       select: { src: true, alt: true },
     }),
+    prisma.project.findMany({
+      where: { userId: user.id },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      take: 3,
+      select: { id: true, title: true, description: true, tags: true, coverImage: true, link: true, repo: true },
+    }),
+    requireUser(),
   ]);
 
   const carouselItems = photos.map((p) => ({ image: p.src, alt: p.alt }));
 
-  // 轮播是客户端组件：服务端算好阅读时长后剥离正文，避免整篇 markdown 进 RSC payload
   const posts = toPostListItems(postRows);
 
   return (
-    <div className="flex flex-col gap-20 sm:gap-24">
+    <div className="site-home-content flex flex-col gap-20 sm:gap-24">
       {/* ===== 名帖首屏 ===== */}
       <IdentityPlate
         user={user}
         stats={stats}
         variant="hero"
+        showNoteShortcut={session?.user.id === user.id}
         basePath={basePath}
         fillSrc={photos[0]?.src ?? null}
       />
 
-      {/* ===== 影像（照片排检） ===== */}
-      {carouselItems.length > 0 && (
-        <section className="flex flex-col gap-6 reveal-on-scroll">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
-              <span aria-hidden="true" className="h-1.5 w-1.5 bg-primary/75" />
-              影像
-            </h2>
-            <span className="tabular font-mono text-xs text-muted-foreground">
-              {String(carouselItems.length).padStart(2, "0")} 张
-            </span>
+      {projects.length > 0 && (
+        <section aria-labelledby="home-projects" className="wallpaper-section flex flex-col gap-6 reveal-on-scroll">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="home-projects" className="font-display text-2xl font-medium sm:text-3xl">我做的作品</h2>
+            </div>
+            <Link href={`${basePath}/project`} className="text-sm text-muted-foreground underline-accent">全部项目 →</Link>
           </div>
-          <div className="mx-auto w-full max-w-5xl">
-            <DepthCarousel
-              items={carouselItems}
-              radius={470}
-              visibleCards={5}
-              cardWidth={230}
-              cardHeight={306}
-              autoplay
-              loop
-            />
-          </div>
+          <ProjectLedger projects={projects.map(project => ({
+            ...project,
+            tags: parseStringArray(project.tags),
+            detailHref: `${basePath}/project/${project.id}`,
+          }))} />
         </section>
       )}
 
-      {/* ===== 最近文章（排检目录） ===== */}
-      <section className="flex flex-col gap-6 reveal-on-scroll">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
-            <span aria-hidden="true" className="h-1.5 w-1.5 bg-primary/75" />
-            最近文章
-          </h2>
+      <section aria-labelledby="recent-articles" className="wallpaper-section space-y-6">
+        <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
+          <h2 id="recent-articles" className="font-display text-2xl font-medium sm:text-3xl">最近文章</h2>
           <Link
             href={`${basePath}/archive`}
             className="font-mono text-xs text-muted-foreground underline-accent"
@@ -106,9 +103,27 @@ export default async function SiteHomePage({
         {posts.length === 0 ? (
           <EmptyState title="暂无文章" description="作者还没有发布文章" />
         ) : (
-          <PostCarousel posts={posts} postHrefPrefix={`${basePath}/blog`} />
+          <RecentArticles posts={posts} postHrefPrefix={`${basePath}/blog`} />
         )}
       </section>
+      {/* ===== 影像（照片排检） ===== */}
+      {carouselItems.length > 0 && (
+        <section className="wallpaper-section flex flex-col gap-6 reveal-on-scroll">
+          <div className="flex items-center justify-between">
+            <h2 className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
+              <span aria-hidden="true" className="h-1.5 w-1.5 bg-primary/75" />
+              影像
+            </h2>
+            <span className="tabular font-mono text-xs text-muted-foreground">
+              {String(carouselItems.length).padStart(2, "0")} 张
+            </span>
+          </div>
+          <div className="mx-auto w-full max-w-5xl">
+            <PhotoGallery items={carouselItems} />
+          </div>
+        </section>
+      )}
+
     </div>
   );
 }

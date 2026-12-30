@@ -1,0 +1,39 @@
+.grid { display: grid; gap: 0 2rem; color: rgb(var(--foreground)); }
+.feature, .row { position: relative; min-width: 0; }
+.feature {
+  isolation: isolate; overflow: hidden; border-radius: 16px;
+  background: linear-gradient(125deg, rgb(var(--card)), rgb(var(--muted)));
+  border: 1px solid rgb(var(--border));
+}
+.particles {
+  position: absolute; right: 0; bottom: 0; width: min(48%, 235px);
+  pointer-events: none; z-index: -1; color: #657e99; opacity: .78;
+  mask-image: linear-gradient(115deg, transparent, black 60%);
+}
+:global(.dark) .particles { color: #adc5db; }
+@media (prefers-reduced-motion: no-preference) {
+  .stream { animation: orbit 28s linear infinite; }
+  .particles > g:nth-child(2) .stream { animation-direction: reverse; animation-duration: 21s; }
+  .particles > g:nth-child(3) .stream { animation-duration: 36s; }
+  @keyframes orbit { to { transform: rotate(360deg); } }
+  .links svg { transition: transform .2s ease-out; }
+  .links a:is(:hover, :focus-visible) svg { transform: translateY(-2px); }
+}
+.copy { padding: 1rem 0; overflow-wrap: anywhere; }
+.feature .copy { padding: clamp(20px,3vw,36px); }
+.copy h3 { font-family: var(--font-display),serif; font-size: 1.45rem; line-height: 1.2; font-weight: 550; }
+.feature h3 { font-size: clamp(1.9rem,4vw,3rem); letter-spacing: -.035em; }
+.description { margin-top: .7rem; color: rgb(var(--muted-foreground)); font-size: .92rem; line-height: 1.75; }
+.tags { margin-top: .8rem; font-size: .75rem; color: rgb(var(--muted-foreground)); }
+.links { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-top: .4rem; }
+.links a { display: inline-flex; align-items: center; gap: .35rem; min-height: 40px; font-size: .85rem; font-weight: 550; }
+.copy a:hover { color: rgb(var(--foreground)); text-decoration: underline; text-underline-offset: 4px; }
+.row + .row { border-top: 1px solid rgb(var(--border)); }
+.cover { position: relative; aspect-ratio: 3/1; overflow: hidden; }
+.row .cover { margin-top: 1rem; border-radius: 8px; }
+@media (min-width: 768px) {
+  .grid:has(.row) { grid-template-columns: minmax(0,1.08fr) minmax(0,1fr); }
+  .feature { grid-row: 1 / span 2; align-self: stretch; }
+  .row { grid-column: 2; }
+  .row .copy { padding-block: .75rem; }
+}

@@ -3,7 +3,7 @@
  * 运行方式：pnpm db:seed
  *
  * 功能：
- * - 创建默认管理员 admin / admin123（bcrypt 强度 10）
+ * - 初次部署时创建配置的站主账号
  * - 创建默认分类与标签
  * - 创建一篇示例文章（演示 Markdown 表格 / 任务列表 / 代码高亮 / TOC）
  * - 创建站点设置单例
@@ -11,13 +11,14 @@
  */
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { siteOwnerUsername } from "../src/lib/site-owner";
 import { serializeStringArray } from "../src/lib/utils";
 
 const prisma = new PrismaClient();
 
 const SAMPLE_CONTENT = `# 欢迎来到我的博客
 
-这是一篇**示例文章**，由初始化脚本自动创建。登录后台（用户名 \`admin\`，密码 \`admin123\`）后即可在「文章管理」中编辑或删除它。
+这是一篇**示例文章**，由初始化脚本自动创建。登录后台后即可在「文章管理」中编辑或删除它。
 
 ## 功能一览
 
@@ -87,20 +88,23 @@ async function main() {
   });
   console.log(`站点设置已就绪：${setting.siteTitle}`);
 
-  // 2. 默认管理员 admin / admin123
-  const passwordHash = await bcrypt.hash("admin123", 10);
-  const admin = await prisma.user.upsert({
-    where: { username: "admin" },
-    update: { role: "ADMIN" },
-    create: {
-      username: "admin",
-      password: passwordHash,
-      name: "管理员",
-      role: "ADMIN",
-    },
-  });
-  console.log(`默认管理员已就绪：${admin.username} / admin123`);
-
+  const username = siteOwnerUsername();
+  let admin = await prisma.user.findUnique({ where: { username } });
+  if (admin && admin.role !== "ADMIN") {
+    throw new Error("SITE_OWNER_USERNAME 必须对应管理员账号");
+  }
+  if (!admin) {
+    const password = process.env.SITE_OWNER_PASSWORD;
+    if (!password || password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
+      throw new Error("首次初始化请配置 SITE_OWNER_PASSWORD，至少 12 个字符且不超过 72 个 UTF-8 字节");
+    }
+    admin = await prisma.user.upsert({
+      where: { username },
+      update: {},
+      create: { username, password: await bcrypt.hash(password, 10), name: username, role: "ADMIN" },
+    });
+  }
+  console.log(`站主账号已就绪：${admin.username}`);
   // 3. 默认分类与标签
   const category = await prisma.category.upsert({
     where: { userId_slug: { slug: "tech", userId: admin.id } },
@@ -262,7 +266,7 @@ async function main() {
           link: "https://y.qq.com/n/ryqq/songDetail/002E3MtF0IAMMY",
           provider: "qqmusic",
           embedUrl:
-            "https://i.y.qq.com/n2/m/outchain/player/share.html?songmid=002E3MtF0IAMMY",
+            "https://i.y.qq.com/n2/m/outchain/player/index.html?songmid=002E3MtF0IAMMY",
           cover:
             "https://y.gtimg.cn/music/photo_new/T002R500x500M000001mTkmb4GJlh4.jpg",
           sortOrder: 40,
